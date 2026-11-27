@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gift-list-hub"
+version = "0.1.0"
+description = "Gift ideas and gift history (Notion-backed Streamlit)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "notion-client>=3.1.0",
+    "pydantic>=2.7.0",
+    "pydantic-settings>=2.7.0",
+    "python-dotenv>=1.0.1",
+    "streamlit>=1.42.0",
+]
+
+[tool.uv]
+default-groups = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.2.2",
+    "ruff>=0.16.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "DTZ"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "src"]
+testpaths = ["tests"]
