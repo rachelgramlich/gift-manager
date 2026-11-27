@@ -113,7 +113,7 @@ src/gift_list_hub/
 tests/test_season.py
 ```
 
-**v1 Streamlit:** pick occasion + year → board by person → toggle Purchased → history sidebar → close past seasons.
+**v1 Streamlit:** pick occasion + year → board by person → toggle Purchased → history → close past seasons. **UX is mockup-gated** (§6–§8).
 
 **v1.1:** Notion store parity with maintenance-hub client pattern.
 
@@ -122,3 +122,76 @@ tests/test_season.py
 ## 5. Movable feasts (later)
 
 Hanukkah, Easter, etc. can add `Date source = manual_year` with optional **End date** on Person Occasions for that year only — out of v1 scope.
+
+---
+
+## 6. UI delivery model (mockup → approval → parity)
+
+Two loops, documented in [UI_APPROVAL_WORKFLOW.md](./UI_APPROVAL_WORKFLOW.md):
+
+```mermaid
+flowchart LR
+  subgraph loop1 [Loop 1 Owner]
+    M[Mockup candidates]
+    R[Owner review]
+    A[Approved PNG locked]
+    M --> R
+    R -->|revise| M
+    R -->|approve| A
+  end
+  subgraph loop2 [Loop 2 Agent]
+    I[Implement Streamlit]
+    C[UI_ACCEPTANCE checklist]
+    P[Owner parity sign-off]
+    A --> I
+    I --> C
+    C -->|gaps| I
+    C --> P
+    P -->|no| I
+  end
+```
+
+| Phase | Owner | Agent | Exit criterion |
+|-------|-------|-------|----------------|
+| **Mockup** | Review PNGs in `docs/images/` | Generate/revise candidates | Owner text: **Approved: mockup v…** |
+| **Build** | Spot-check PRs / screenshots | Code + `just check` | UI_ACCEPTANCE self-check green |
+| **Parity** | Compare app vs approved PNG | Fix deltas until match | Owner: **implementation matches** |
+
+**Approved mockup (canonical):** none yet — candidates below await your approval.
+
+**In review:**
+
+| Screen | Candidate file |
+|--------|----------------|
+| Season board | [ui-mockup-v1-season-board-candidate.jpg](./images/ui-mockup-v1-season-board-candidate.jpg) |
+| Setup Wizard | [ui-mockup-v1-setup-wizard-candidate.jpg](./images/ui-mockup-v1-setup-wizard-candidate.jpg) |
+
+After approval, agent copies/renames to `ui-mockup-v1-*-approved.jpg` and records the date in the revision log.
+
+Agents must read [AGENTS.md](../AGENTS.md) before UI work.
+
+---
+
+## 7. Feature scope pointer
+
+See [FEATURES.md](./FEATURES.md). Implementation sign-off uses [UI_ACCEPTANCE.md](./UI_ACCEPTANCE.md).
+
+---
+
+## 8. UI / UX alignment (target screens)
+
+**v1 screens:**
+
+1. **Season board** — sidebar season controls + per-person gift list + history (primary mockup).
+2. **Setup Wizard** — manual setup checklist + env snapshot (secondary mockup).
+
+**Current implementation** is a functional prototype; **visual parity** with approved mockups is tracked explicitly and is not considered complete until §6 Loop 2 passes.
+
+---
+
+## 9. Revision log
+
+| Date | Change |
+|------|--------|
+| 2026-11-27 | Initial architecture + Notion schema |
+| 2026-11-27 | Mockup-gated UI workflow; v1 UI candidates in `docs/images/` (**pending approval**) |

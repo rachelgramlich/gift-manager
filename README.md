@@ -4,7 +4,7 @@
 
 Repository: https://github.com/rachelgramlich/gift-list-hub
 
-**New here?** Follow [docs/SETUP_WIZARD.md](docs/SETUP_WIZARD.md) (phases 0–7). In the app: sidebar → **Setup Wizard**.
+**New here?** Follow [docs/SETUP_WIZARD.md](docs/SETUP_WIZARD.md) (phases 0–7). **UI:** approve mockups in [docs/images/](docs/images/) per [UI_APPROVAL_WORKFLOW.md](docs/UI_APPROVAL_WORKFLOW.md), then agents iterate until the app matches.
 
 ## Quick start
 

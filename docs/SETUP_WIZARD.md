@@ -44,6 +44,20 @@ You need the same pieces as **grocery-hub** / **home-maintenance-hub**:
 
 ---
 
+## Phase 1b — Approve UI mockups (before polishing the app)
+
+Product rule: **mockups first**, then implementation until it matches. See [UI_APPROVAL_WORKFLOW.md](./UI_APPROVAL_WORKFLOW.md).
+
+- [ ] Open mockup candidates in `docs/images/` (linked from [ARCHITECTURE.md](./ARCHITECTURE.md) §6):
+  - Season board — `ui-mockup-v1-season-board-candidate.jpg`
+  - Setup Wizard — `ui-mockup-v1-setup-wizard-candidate.jpg`
+- [ ] Reply with changes (colors, layout, density, copy) **or** approve, e.g. `Approved: mockup v1 season board`
+- [ ] After approval: agents iterate Streamlit until [UI_ACCEPTANCE.md](./UI_ACCEPTANCE.md) passes and you confirm **implementation matches**
+
+**Do not skip** this if you care about look-and-feel; backend/Notion work can proceed in parallel.
+
+---
+
 ## Phase 2 — Notion integration (your token, not Cursor’s)
 
 Cursor already created the hub and databases. The **Streamlit app** uses **your** integration.
@@ -176,6 +190,7 @@ Mirror [home-maintenance-hub deployment](https://github.com/rachelgramlich/home-
 | Item | Location |
 |------|----------|
 | Architecture | [ARCHITECTURE.md](./ARCHITECTURE.md) |
+| UI mockup workflow | [UI_APPROVAL_WORKFLOW.md](./UI_APPROVAL_WORKFLOW.md) |
 | Notion IDs | [NOTION_SETUP.md](./NOTION_SETUP.md) |
 | Local UI | `just ui` → port **8766** |
 | Maintenance hub pattern | https://github.com/rachelgramlich/home-maintenance-hub |
