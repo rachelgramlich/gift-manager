@@ -1,30 +1,30 @@
-# Notion setup — Gift List Hub
-
-Created **2026-11-27** in your workspace.
+# Notion setup — Gift Manager (v2 schema)
 
 ## Hub page
 
-**[Gift Hub](https://app.notion.com/p/425eab9e05398143a195c4548b6b5aaa)**
+**[🎁 Gift Manager](https://app.notion.com/p/425eab9e05398143a195c4548b6b5aaa)**. Connect your
+Streamlit integration here (⋯ → Connections) so it can see all four databases.
 
 ## Databases
 
-| Database | Data source ID (`collection://…`) |
-|----------|-----------------------------------|
-| **[GLH] Occasions** | `425eab9e-0539-8172-8236-000b1275bcb2` |
-| **[GLH] People** | `425eab9e-0539-8101-a2d1-000ba3fb9052` |
-| **[GLH] Person Occasions** | `425eab9e-0539-81bf-9531-000bdcabdb7d` |
-| **[GLH] Current Items** | `425eab9e-0539-8171-8380-000b0e705a01` |
-| **[GLH] Gifts Given** | `425eab9e-0539-8113-aabb-000b5feeb3cb` |
+| Database | Data source ID (`collection://…`) | Env var |
+|----------|-----------------------------------|---------|
+| **[GLM] Occasions** | `425eab9e-0539-8172-8236-000b1275bcb2` | `NOTION_OCCASIONS_DS_ID` |
+| **[GLM] People** | `425eab9e-0539-8101-a2d1-000ba3fb9052` | `NOTION_PEOPLE_DS_ID` |
+| **[GLM] Ideas** | `425eab9e-0539-817f-8101-000baaed4600` | `NOTION_IDEAS_DS_ID` |
+| **[GLM] Archived gifts** | `425eab9e-0539-81c9-a510-000b99feab4f` | `NOTION_ARCHIVED_GIFTS_DS_ID` |
 
-Seeded occasions: **Birthday** (`person_birthday`), **Christmas** (12/25), **Valentine's Day** (2/14).  
-Seeded people: **Self** (`Is self` checked).
+These IDs are built into the app as defaults, so only `NOTION_API_KEY` is required.
+The older `OCCASIONS_DS_ID` / `PEOPLE_DS_ID` names are still accepted.
+
+The v1 databases (**[GLH] Person Occasions**, **[GLH] Current Items**, **[GLH] Gifts Given**) are
+no longer used by the app and can be deleted once you're sure nothing in them is needed.
 
 ## App integration
 
-1. Create a Notion internal integration.
-2. On the hub page: **⋯ → Connections → Add** your integration.
-3. Copy the secret → `NOTION_API_KEY` in `.env`.
-4. Copy data source IDs from `.env.example` (or this doc).
-5. `STORE=notion just ui`
+1. Create an internal integration at https://www.notion.so/my-integrations (Read, Update, Insert).
+2. Connect it to the hub page.
+3. Run `just wizard` (writes `.streamlit/secrets.toml`) or put `NOTION_API_KEY` in `.env`.
+4. `just ui`
 
-Cursor’s Notion MCP is separate from your Streamlit integration token.
+The app removes ideas by moving them to Notion's trash (recoverable for 30 days).

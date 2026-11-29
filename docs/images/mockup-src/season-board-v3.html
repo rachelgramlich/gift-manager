@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gift Manager mockup v3: season board (simple)</title>
+<style>
+  :root {
+    --bg: #fbf7f2; --panel: #ffffff; --side: #f3ece3; --ink: #2b2420; --muted: #85786d;
+    --line: #e7ddd2; --accent: #b23a48; --accent-soft: #f7e3e5; --green: #2f7d5b;
+    --green-soft: #e1f1e8; --amber: #b7791f; --amber-soft: #fbefd9;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Source Sans 3", "Source Sans Pro", -apple-system, sans-serif;
+         color: var(--ink); background: var(--bg); width: 1440px; }
+  .app { display: grid; grid-template-columns: 280px 1fr; min-height: 1180px; }
+  aside { background: var(--side); padding: 28px 22px; border-right: 1px solid var(--line); }
+  .brand { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+  .brand-sub { color: var(--muted); font-size: 13px; margin-bottom: 26px; }
+  .nav a { display: block; padding: 7px 10px; border-radius: 8px; color: var(--ink);
+           text-decoration: none; margin-bottom: 2px; }
+  .nav a.on { background: #fff; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase;
+           letter-spacing: .04em; margin: 26px 0 8px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff;
+          font-size: 13px; }
+  .pill.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .year { display: flex; align-items: center; justify-content: space-between; background: #fff;
+          border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; }
+  .year b { font-size: 15px; } .year span { color: var(--muted); font-size: 16px; padding: 0 6px; }
+  .btn { display: block; text-align: center; padding: 8px 12px; border-radius: 8px;
+         border: 1px solid var(--line); background: #fff; margin-top: 10px; font-weight: 600; }
+  .small { color: var(--muted); font-size: 12px; margin-top: 18px; }
+  main { padding: 34px 44px 50px; }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; }
+  h1 { font-size: 38px; margin: 0; letter-spacing: -.01em; }
+  .count { background: var(--accent-soft); color: var(--accent); font-weight: 700; padding: 8px 14px;
+           border-radius: 10px; font-size: 15px; }
+  .summary { display: flex; gap: 14px; margin: 18px 0 26px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+          padding: 12px 18px; min-width: 150px; }
+  .stat b { display: block; font-size: 24px; } .stat span { color: var(--muted); font-size: 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+          padding: 18px 20px 16px; }
+  .card-h { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+            font-weight: 700; color: #fff; font-size: 14px; }
+  .card-h h3 { margin: 0; font-size: 18px; flex: 1; }
+  .tag { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
+  .tag.green { background: var(--green-soft); color: var(--green); }
+  .tag.amber { background: var(--amber-soft); color: var(--amber); }
+  .tag.gray { background: #f0ebe5; color: var(--muted); }
+  .meta { color: var(--muted); font-size: 12.5px; margin: 6px 0 10px 44px; }
+  .bar { height: 6px; background: #f0ebe5; border-radius: 99px; margin: 0 0 10px 44px; }
+  .bar i { display: block; height: 100%; background: var(--green); border-radius: 99px; }
+  .row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0;
+         border-top: 1px dashed var(--line); }
+  .box { width: 18px; height: 18px; border: 1.5px solid #c9bcb0; border-radius: 5px; margin-top: 2px;
+         flex: none; }
+  .box.on { background: var(--green); border-color: var(--green); position: relative; }
+  .box.on::after { content: "✓"; color: #fff; font-size: 13px; position: absolute; left: 3px; top: -1px; }
+  .txt { flex: 1; } .txt b { font-weight: 600; }
+  .done b { text-decoration: line-through; color: var(--muted); }
+  .sub { color: var(--muted); font-size: 12.5px; }
+  .chip { display: inline-block; background: #f3ece3; border-radius: 6px; padding: 1px 7px;
+          font-size: 12px; margin-right: 4px; color: #6b5d52; }
+  .link { color: var(--accent); font-size: 12.5px; text-decoration: none; }
+  .icon { color: #b9aca0; font-size: 15px; }
+  .add { display: flex; gap: 8px; margin-top: 10px; }
+  .input { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+           color: #a99c90; background: #fdfbf8; }
+  .addbtn { background: var(--accent); color: #fff; border-radius: 8px; padding: 8px 16px;
+            font-weight: 600; }
+  .more { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  h2 { font-size: 22px; margin: 38px 0 12px; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel);
+          border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em;
+       background: #faf6f1; }
+  .note { position: absolute; background: #fff8c5; border: 1px solid #e9d97a; color: #5f5413;
+          font-size: 12px; padding: 6px 9px; border-radius: 6px; width: 210px;
+          box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+:root{--bg:#e3ebfb;--panel:#ffffff;--side:#eef3fd;--ink:#1e2f55;--muted:#5d6e93;
+  --line:#ccd9f3;--accent:#3461c1;--accent-soft:#e1e9fb;--green:#3461c1;--green-soft:#dfe8fb;
+  --amber:#b4532a;--amber-soft:#fbe4da;--box:#a9bde6;}
+  .avatar{background:var(--accent-soft)!important;color:var(--accent)!important}
+  .card{border-color:var(--line);box-shadow:0 1px 3px rgba(30,50,100,.06)}
+  .stat{border-color:var(--line)} .input{background:#fff}
+  .tag.gray{background:var(--accent-soft);color:var(--muted)}
+  .chip{background:var(--accent-soft);color:var(--accent)}
+  .bar{background:var(--accent-soft)}
+  .box{border-color:var(--box)}
+  th{background:var(--side)}
+  .pill{border-color:var(--line)}
+
+  .input{color:var(--muted);opacity:.75} .icon{color:var(--box)} .row{border-top-color:var(--line)} .count{background:var(--accent);color:#fff}
+  :root{--bg:#b8cdf4;--side:#e8effc;--line:#bccdee} .tag.green,.count{} aside{border-right:none}
+  .donechk { display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--muted); margin-left:8px; white-space:nowrap; }
+  .donechk .box { margin:0; width:16px; height:16px; }
+  .done-row { display:flex; align-items:center; gap:10px; background:#fff; border:1px solid var(--line);
+     border-radius:12px; padding:10px 16px; margin-top:10px; color:var(--muted); }
+  .done-row .avatar { width:26px; height:26px; font-size:12px; }
+  .done-row b { color:var(--ink); }
+  .tick { width:20px; height:20px; border-radius:50%; background:var(--accent); color:#fff; display:grid; place-items:center; font-size:12px; }
+  .done-h { margin:24px 0 0; font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:#3b4f80; font-weight:700; }
+  .edit { color:var(--box); font-size:14px; }
+  .panel { background:#f4f7fe; border:1px solid var(--line); border-radius:10px; padding:12px; margin:6px 0 4px 28px; }
+  .panel .lbl { font-size:12px; font-weight:600; margin:6px 0 3px; }
+  .panel .help { font-size:11.5px; color:var(--muted); margin-top:2px; }
+  .panel .in2 { border:1px solid #bccdee; border-radius:7px; padding:6px 9px; background:#fff; color:#9aa6c2; font-size:13px; }
+  .panel .in2.v { color:var(--ink); }
+  .g2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .pbtns { display:flex; gap:8px; margin-top:10px; justify-content:flex-end; }
+  .pb { padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:#fff; font-weight:600; font-size:13px; }
+  .pb.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .note { position:absolute; background:#fff8c5; border:1px solid #e9d97a; color:#5f5413; font-size:12.5px;
+          padding:7px 10px; border-radius:7px; box-shadow:0 2px 6px rgba(0,0,0,.08); z-index:5; }
+
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand">🎁 Gift Manager</div>
+    <div class="brand-sub">Household gift lists</div>
+    <nav class="nav"><a class="on">Season board</a><a>Setup</a></nav>
+    <div class="label">Occasion</div>
+    <div class="pills"><span class="pill on">Christmas</span><span class="pill">Birthday</span>
+      <span class="pill">Valentine's Day</span>
+      <span class="pill">Anniversary</span></div>
+    <div class="label">Year</div>
+    <div class="year"><span>−</span><b>2026</b><span>+</span></div>
+    <div class="btn">Close past seasons</div>
+    <div class="btn">Open Notion hub ↗</div>
+    <div class="small">Today: Sun Nov 29, 2026 · America/New_York</div>
+    <div class="small">Signed in as household member · Sign out</div>
+  </aside>
+<main style="position:relative">
+ <div class="head"><h1>Christmas 2026</h1><div class="count">26 days to go · Fri Dec 25</div></div>
+ <div class="summary"><div class="stat"><b>11</b><span>recipients</span></div><div class="stat"><b>4 / 10</b><span>covered or done</span></div>
+ <div class="stat"><b>5</b><span>gifts bought</span></div><div class="stat"><b>35</b><span>ideas still open</span></div></div>
+ <div class="grid"><div class="card"><div class="card-h"><div class="avatar" style="background:#7a6bb0">Me</div>
+    <h3>Me · wish list</h3><span class="tag gray">Your list</span></div>
+    <div class="meta">0 bought · 9 ideas</div><div class="bar"><i style="width:0%"></i></div><div class="row"><div class="box"></div><div class="txt"><b>Meat thermometer</b><div class="sub"><span class="chip">ask Dad</span></div></div><span class="edit">✎</span></div><div class="row"><div class="box"></div><div class="txt"><b>Nice napkins</b><div class="sub">set of 8</div></div><span class="edit">✎</span></div><div class="add"><div class="input" style="color:var(--ink)">Leather gloves</div><div class="addbtn">Add</div></div><div class="more">− Fewer details</div><div class="panel">
+      <div class="g2"><div><div class="lbl">Link</div><div class="in2 v">dentsgloves.com/…</div><div class="help">Where to buy it</div></div>
+      <div><div class="lbl">Ask from</div><div class="in2 v">Pick people ▾</div><div class="help">Who you could suggest it to</div></div></div>
+      <div class="g2"><div><div class="lbl">Occasion</div><div class="in2 v">Any ▾</div><div class="help">Any = shows on every board</div></div>
+      <div><div class="lbl">Notes</div><div class="in2 v">Black, size 7</div></div></div>
+      <div class="pbtns"></div></div></div><div class="card"><div class="card-h"><div class="avatar" style="background:#3461c1">B</div>
+    <h3>Brooke</h3><span class="tag green">Covered</span><label class="donechk"><span class="box"></span>Done</label></div>
+    <div class="meta">4 bought · 12 ideas</div><div class="bar"><i style="width:25%"></i></div><div class="row"><div class="box"></div><div class="txt"><b>Print pics of our fam from this year</b><div class="sub">Christmas only</div></div><span class="edit">✎</span></div><div class="row"><div class="box"></div><div class="txt"><b>Fomu ice cream</b><div class="sub">Flavors: PB cups, pistachio</div></div><span class="edit">✎</span></div><div class="row done"><div class="box on"></div><div class="txt"><b>Reeeeally cozy cozy sweatshirt</b><div class="sub">Bought</div></div><span class="edit">✎</span></div><div class="add"><div class="input">Add a gift idea…</div><div class="addbtn">Add</div></div><div class="more">＋ More details</div></div><div class="card"><div class="card-h"><div class="avatar" style="background:#b23a48">M</div>
+    <h3>Mom</h3><span class="tag green">Covered</span><label class="donechk"><span class="box"></span>Done</label></div>
+    <div class="meta">1 bought · 4 ideas · birthday Dec 30 (5 days later)</div><div class="bar"><i style="width:20%"></i></div><div class="row"><div class="box"></div><div class="txt"><b>Marie Kondo something for the house</b><div class="sub">Christmas only</div></div><span class="edit">✎</span></div><div class="row"><div class="box"></div><div class="txt"><b>Cloud shoes for the house</b></div><span class="edit" style="color:var(--accent)">✎</span></div><div class="panel"><div class="lbl">Gift idea</div><div class="in2 v">Cloud shoes for the house</div>
+      <div class="g2"><div><div class="lbl">Link</div><div class="in2 v">on-running.com/…</div><div class="help">Where to buy it</div></div>
+      <div><div class="lbl">Ask from</div><div class="in2 v">Kate ✕</div><div class="help">Who you could suggest it to</div></div></div>
+      <div class="g2"><div><div class="lbl">Occasion</div><div class="in2 v">Any ▾</div><div class="help">Any = shows on every board</div></div>
+      <div><div class="lbl">Notes</div><div class="in2 v">Ask Kate her color</div></div></div>
+      <div class="pbtns"><span class="pb">Archive</span><span class="pb">Cancel</span><span class="pb primary">Save</span></div></div><div class="row done"><div class="box on"></div><div class="txt"><b>Digital recipe book</b><div class="sub">Bought · forward her the email</div></div><span class="edit">✎</span></div><div class="add"><div class="input">Add a gift idea…</div><div class="addbtn">Add</div></div><div class="more">＋ More details</div></div><div class="card"><div class="card-h"><div class="avatar" style="background:#2f7d5b">J</div>
+    <h3>Jack &amp; Grace</h3><span class="tag amber">Needs a gift</span><label class="donechk"><span class="box"></span>Done</label></div>
+    <div class="meta">Group · Jack, Grace · 0 bought · 1 idea</div><div class="bar"><i style="width:0%"></i></div><div class="row"><div class="box"></div><div class="txt"><b>Restaurant gift card</b></div><span class="edit">✎</span></div><div class="add"><div class="input">Add a gift idea…</div><div class="addbtn">Add</div></div><div class="more">＋ More details</div></div></div>
+ <div class="done-h">Done for Christmas 2026 · 2</div>
+ <div class="done-row"><span class="tick">✓</span><div class="avatar" style="background:#b7791f">D</div><b>Dad</b> · 1 bought · 3 open ideas kept for next time<span style="flex:1"></span><span style="color:var(--accent);font-size:12.5px">Undo</span></div>
+ <div class="done-row"><span class="tick">✓</span><div class="avatar" style="background:#5d7f99">C</div><b>Cindy</b> · 0 bought · 2 open ideas kept<span style="flex:1"></span><span style="color:var(--accent);font-size:12.5px">Undo</span></div>
+</main>
+</div>
+</body>
+</html>

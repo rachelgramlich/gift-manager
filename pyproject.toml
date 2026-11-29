@@ -21,6 +21,7 @@ default-groups = []
 
 [dependency-groups]
 dev = [
+    "pre-commit>=4.0.0",
     "pytest>=8.2.2",
     "ruff>=0.16.6",
 ]
@@ -31,6 +32,9 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "DTZ"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/**/ui/app.py" = ["E402"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

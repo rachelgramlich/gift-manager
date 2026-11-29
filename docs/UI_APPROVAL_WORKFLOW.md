@@ -1,4 +1,4 @@
-# UI approval workflow — Gift List Wizard
+# UI approval workflow — Gift Manager
 
 Same discipline as **home-maintenance-hub** (approved mockup C in `docs/images/` before UI parity work is “done”), extended with an explicit **two-loop** process: **you approve visuals**, then **agents iterate implementation** until they match.
 
@@ -58,7 +58,7 @@ See [AGENTS.md](../AGENTS.md) for repo-specific agent rules.
 
 | Screen | Candidate | Approved |
 |--------|-----------|----------|
-| Season board | `ui-mockup-v1-season-board.png` | **Pending your review** |
-| Setup Wizard | `ui-mockup-v1-setup-wizard.png` | **Pending your review** |
+| Season board (v2) | — | `ui-mockup-v2-season-board-approved.png` (2026-11-29, cornflower A2) |
+| Season board (v3) | — | `ui-mockup-v3-season-board-approved.png` (2026-11-29, Done + inline edit) |
 
-**Your move:** Reply with tweaks or: `Approved: mockup v1 season board` / `Approved: mockup v1 setup wizard` / approve both.
+**Next:** implementation parity (Loop 2) against the approved PNG.

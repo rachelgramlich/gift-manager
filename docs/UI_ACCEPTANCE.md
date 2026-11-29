@@ -4,31 +4,38 @@ Use after a UI change. Compare **approved** file in `docs/images/` (see [ARCHITE
 
 ## Season board
 
-- [ ] Sidebar: Occasion select, Year control, Close past seasons, timezone caption
-- [ ] Page title reflects occasion + year
-- [ ] One expandable block per mapped person for this occasion
-- [ ] Person block shows name, season open/past badge, end date, preferences caption
-- [ ] Each idea row: purchased control, title, optional link
-- [ ] Add idea + Save per person
-- [ ] Gift history: person filter, chronological list
+- [x] Sidebar: brand, page links, Occasion pills, Year stepper, Close past seasons, Notion link, today caption
+- [x] Sidebar collapses (built-in toggle); starts collapsed on phones
+- [x] Page title reflects occasion + year, with countdown pill
+- [x] Stats row: recipients, people covered, gifts bought, ideas still open
+- [x] One card per recipient: holidays in Sort order, birthdays by date; groups show members
+- [x] Card: avatar, name, status tag (Your list / Covered / Needs a gift / Past), meta line, progress bar
+- [x] Each idea row: purchased control, title, optional link, ask-from chip, notes, archive (one line on phones)
+- [x] Add idea per recipient, with "＋ More details" (Link, Ask from, Occasion, Notes)
+- [x] ✎ inline edit per idea: Gift idea, Link, Ask from, Occasion, Notes; Save / Cancel / Archive
+- [x] Done checkbox per person (not on your own list); Done section at the bottom with Undo
+- [x] Year defaults to the next time the occasion comes around
+- [x] Gift history: recipient filter, newest first
 
-## Setup Wizard
+## Setup
 
-- [ ] Page title and intro copy
-- [ ] Link buttons: Notion hub, GitHub, integrations
-- [ ] Environment snapshot metrics
-- [ ] Manual checklist with visible status
-- [ ] Full wizard markdown in expander
+- [ ] Page title and intro copy pointing to `just wizard`
+- [ ] Link buttons: Notion hub, integrations, GitHub
+- [ ] Status checklist (Notion key, demo mode, sign-in, feedback) + live connection check
 
 ## Global
 
-- [ ] Palette and density reasonably match approved mockup (note intentional diffs in PR)
-- [ ] Desktop wide layout usable; no broken widgets on seed data (`just init-local-data`)
+- [x] Palette (cornflower A2) and density match approved mockup (see intentional diffs below)
+- [x] Desktop wide layout and 375px phone layout usable on sample data (`just demo`)
+
+**Intentional diffs from the mockup (2026-11-29):** Streamlit's own checkbox, input and
+expander styling; the archive control is an icon button; "people covered" counts recipients
+other than yourself (mockup sample showed 2 / 5).
 
 ## Sign-off (owner)
 
 | Field | Value |
 |-------|--------|
-| Approved mockup file(s) | |
-| Compared on (date) | |
+| Approved mockup file(s) | `ui-mockup-v2-season-board-approved.png`, `ui-mockup-v3-season-board-approved.png` |
+| Compared on (date) | 2026-11-29 (agent self-check; owner sign-off pending) |
 | **Implementation matches** | Yes / No — notes: |

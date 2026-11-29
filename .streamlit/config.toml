@@ -1,0 +1,33 @@
+# Approved palette "A2 medium cornflower" (docs/images/ui-mockup-v2-season-board-approved.png).
+[theme]
+base = "light"
+primaryColor = "#3461c1"
+backgroundColor = "#b8cdf4"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#1e2f55"
+linkColor = "#3461c1"
+borderColor = "#bccdee"
+baseRadius = "10px"
+showWidgetBorder = true
+blueColor = "#3461c1"
+blueBackgroundColor = "#e1e9fb"
+blueTextColor = "#3461c1"
+grayBackgroundColor = "#e1e9fb"
+grayTextColor = "#5d6e93"
+orangeBackgroundColor = "#fbe4da"
+orangeTextColor = "#b4532a"
+dataframeHeaderBackgroundColor = "#e8effc"
+
+[theme.sidebar]
+backgroundColor = "#e8effc"
+secondaryBackgroundColor = "#ffffff"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+# Streamlit Cloud: the file watcher exhausts the shared inotify limit; deploys need no hot reload.
+[server]
+fileWatcherType = "none"

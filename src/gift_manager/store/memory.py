@@ -1,0 +1,138 @@
+"""In-memory store: used by tests and by demo mode (GIFT_MANAGER_DEMO=1)."""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import replace
+from datetime import date
+
+from gift_manager.models import ArchivedGift, Idea, Occasion, Person
+from gift_manager.store.base import GiftStore, filter_ideas
+
+
+class MemoryGiftStore(GiftStore):
+    def __init__(
+        self,
+        *,
+        occasions: list[Occasion] | None = None,
+        people: list[Person] | None = None,
+        ideas: list[Idea] | None = None,
+        archived: list[ArchivedGift] | None = None,
+    ) -> None:
+        self.occasions = list(occasions or [])
+        self.people = list(people or [])
+        self.ideas = {i.idea_id: i for i in ideas or []}
+        self.archived = list(archived or [])
+
+    def list_occasions(self, *, active_only: bool = True) -> list[Occasion]:
+        return [o for o in self.occasions if o.active or not active_only]
+
+    def list_people(self, *, active_only: bool = True) -> list[Person]:
+        return [p for p in self.people if p.active or not active_only]
+
+    def list_ideas(self, *, occasion_id: str | None = None, year: int | None = None) -> list[Idea]:
+        return filter_ideas(list(self.ideas.values()), occasion_id=occasion_id, year=year)
+
+    def list_archived_gifts(self, *, recipient_id: str | None = None) -> list[ArchivedGift]:
+        return [g for g in self.archived if not recipient_id or g.recipient_id == recipient_id]
+
+    def upsert_idea(self, idea: Idea) -> Idea:
+        if not idea.idea_id:
+            idea = replace(idea, idea_id=uuid.uuid4().hex[:12])
+        self.ideas[idea.idea_id] = idea
+        return idea
+
+    def append_archived_gifts(self, rows: list[ArchivedGift]) -> None:
+        for row in rows:
+            self.archived.append(row if row.gift_id else replace(row, gift_id=uuid.uuid4().hex))
+
+    def save_ideas(self, ideas: list[Idea]) -> None:
+        for idea in ideas:
+            self.upsert_idea(idea)
+
+    def set_done_for(self, person_id: str, labels: tuple[str, ...]) -> None:
+        self.people = [
+            replace(p, done_for=tuple(labels)) if p.person_id == person_id else p
+            for p in self.people
+        ]
+
+    def delete_ideas(self, idea_ids: list[str]) -> None:
+        for idea_id in idea_ids:
+            self.ideas.pop(idea_id, None)
+
+
+def demo_store(today: date) -> MemoryGiftStore:
+    """Sample household data relative to `today`, so seasons are open on first run."""
+    y = today.year
+    occasions = [
+        Occasion("occ-bday", "Birthday", "person_birthday"),
+        Occasion("occ-xmas", "Christmas", "fixed", month=12, day=25),
+        Occasion("occ-val", "Valentine's Day", "fixed", month=2, day=14),
+    ]
+    people = [
+        Person("p-self", "Me", date(1990, 3, 3), ("occ-xmas", "occ-bday"), 0, is_self=True),
+        Person("p-sam", "Sam", date(1989, 7, 12), ("occ-xmas", "occ-bday", "occ-val"), 1),
+        Person("p-mom", "Mom", date(1960, 12, 30), ("occ-xmas", "occ-bday"), 2),
+        Person(
+            "p-dad",
+            "Dad",
+            date(1958, 4, 18),
+            ("occ-xmas", "occ-bday"),
+            3,
+            done_for=(f"Christmas {y}",),
+        ),
+        Person(
+            "p-smiths",
+            "The Smiths",
+            None,
+            ("occ-xmas",),
+            4,
+            is_group=True,
+            member_ids=("p-mom", "p-dad"),
+        ),
+    ]
+    ideas = [
+        Idea(
+            "i1", "Carbon steel pan", "p-sam", True, "occ-xmas", y, notes="From the kitchen store"
+        ),
+        Idea("i2", "Salt Fat Acid Heat (cookbook)", "p-sam", link="https://example.com/book"),
+        Idea("i3", "Concert tickets", "p-sam", ask_from_person_ids=("p-mom",)),
+        Idea("i4", "Heated throw blanket", "p-mom", True, "occ-xmas", y),
+        Idea("i5", "Photo book of the grandkids", "p-mom"),
+        Idea("i6", "Pickleball paddle set", "p-dad", notes="Ask Mom about grip size"),
+        Idea("i7", "Cozy wool socks", "p-self"),
+        Idea("i8", "Board game night bundle", "p-smiths"),
+    ]
+    archived = [
+        ArchivedGift(
+            "g1",
+            f"{y - 1} · Sam · Christmas",
+            "p-sam",
+            "occ-xmas",
+            y - 1,
+            date(y - 1, 12, 25),
+            "Espresso grinder",
+            True,
+        ),
+        ArchivedGift(
+            "g2",
+            f"{y - 1} · Mom · Christmas",
+            "p-mom",
+            "occ-xmas",
+            y - 1,
+            date(y - 1, 12, 25),
+            "Gardening gloves",
+            True,
+        ),
+        ArchivedGift(
+            "g3",
+            f"{y} · Dad · Birthday",
+            "p-dad",
+            "occ-bday",
+            y,
+            date(y, 4, 18),
+            "Fishing hat",
+            True,
+        ),
+    ]
+    return MemoryGiftStore(occasions=occasions, people=people, ideas=ideas, archived=archived)

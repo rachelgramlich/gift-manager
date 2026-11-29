@@ -2,9 +2,10 @@
 
 | File | Status |
 |------|--------|
-| `ui-mockup-v1-season-board-candidate.jpg` | **Pending approval** |
-| `ui-mockup-v1-setup-wizard-candidate.jpg` | **Pending approval** |
+| `ui-mockup-v2-season-board-approved.png` | **Approved 2026-11-29** (layout + cornflower A2 palette) |
 
-When the owner approves, add `ui-mockup-v1-*-approved.jpg` (copy of approved candidate) and note the date in [ARCHITECTURE.md](../ARCHITECTURE.md) §9.
-
+Source HTML lives in `mockup-src/`; re-render with headless Chrome at 1440px wide.
 Workflow: [UI_APPROVAL_WORKFLOW.md](../UI_APPROVAL_WORKFLOW.md).
+
+
+| `ui-mockup-v3-season-board-approved.png` | **Approved 2026-11-29:** Done checkbox, inline edit (✎), "＋ More details" on add (no drawer). Supersedes v2 for these parts |

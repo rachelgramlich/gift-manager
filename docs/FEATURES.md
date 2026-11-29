@@ -1,28 +1,25 @@
-# Gift List Hub — feature scope
+# Gift Manager — feature scope
 
-**Product:** Gift List Wizard · **UI:** mockup-gated (see [UI_APPROVAL_WORKFLOW.md](./UI_APPROVAL_WORKFLOW.md))
+**UI:** mockup-gated (see [UI_APPROVAL_WORKFLOW.md](./UI_APPROVAL_WORKFLOW.md))
 
-## v1 — Season board (Notion-backed target)
+## v2 — Season board on Notion (built)
 
-- Sidebar: **Occasion** + **Year**; **Close past seasons**; link to **Setup Wizard**.
-- Main: people who have a **Person Occasions** mapping for that occasion.
-- Per person: **Preferences** caption; gift ideas with **Purchased** checkbox (visible until season closes); add idea inline.
-- **Gift history** section with person filter (read-only log).
-- Auto-close past seasons → **Purchased** → **Gifts Given**; archive all season rows.
-- **Source of truth:** **Notion** (five `[GLH]` databases). **Local JSON** for dev until `STORE=notion` ships.
-- Streamlit on port **8766**; develop in Cursor.
+- Sidebar: **Occasion** (defaults to the next one coming up) + **Year**; **Close past seasons**;
+  link to the Notion hub; optional feedback box and sign-out.
+- Main: one card per recipient whose **Occasions** include the selected one. Fixed-date
+  holidays use the manual **Sort order**; birthdays go by date, then Sort order.
+  Groups show their members; your own row is labeled *wish list*.
+- Per card: countdown badge, open ideas + ideas bought for this occasion/year, **Purchased**
+  checkbox, link, "ask …" hint, notes, archive button, add idea (with optional link and
+  who to ask).
+- **Gift history** from Archived gifts with a recipient filter.
+- Auto-close on load: purchased ideas → Archived gifts after the occasion date.
+- **Setup** page: connection status and links. `just wizard` does the one-time setup.
+- Optional Google sign-in with an email allowlist (household deploy).
+- `just demo`: sample data, no Notion.
 
-**v1 does not include:** movable-feast date math, reaction field, family/friend Relationship column, mobile-native app.
-
-## v1.1 — Notion store
-
-- Read/write all five databases from Streamlit (maintenance-hub client pattern).
-
-## v2 (candidate)
-
-- Manage people / Person Occasions in-app.
-- Wish list public share link.
-- Streamlit Cloud household deploy.
+**Not included yet:** movable-feast dates, editing people/occasions in-app, public wish-list
+share link, mobile layout polish.
 
 ## UI delivery rule
 
@@ -36,3 +33,4 @@ No feature UI is **done** until:
 | Date | Change |
 |------|--------|
 | 2026-11-27 | Initial scope + mockup-gated workflow |
+| 2026-11-29 | v2 scope (groups, Ideas, Archived gifts) built on Notion |

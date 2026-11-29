@@ -31,6 +31,7 @@ class Person:
     is_group: bool = False
     member_ids: tuple[str, ...] = ()
     notion_url: str = ""
+    done_for: tuple[str, ...] = ()  # "Done for" labels like "Christmas 2026"
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,9 @@ class ArchivedGift:
     purchased: bool = False
     notes: str = ""
     notion_url: str = ""
+    link: str = ""
+    ask_from_person_ids: tuple[str, ...] = ()  # "Ask from": who you could suggest it to
+    from_person_ids: tuple[str, ...] = ()  # "From": who gave it (gifts you received)
 
 
 CurrentItem = Idea

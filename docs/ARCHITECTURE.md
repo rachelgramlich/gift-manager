@@ -1,123 +1,95 @@
-# Gift List Hub — architecture
+# Gift Manager — architecture
 
-**Product:** Gift Hub · **Package:** `gift_list_hub`  
-**Stack:** Python 3.12 · Streamlit · Notion (source of truth) · `just` / `uv` / `pytest`
+**Package:** `gift_manager` · **Stack:** Python 3.12+ · Streamlit · Notion (source of truth) ·
+`just` / `uv` / `pytest`
 
-Mirrors **home-maintenance-hub**: hub page, `[GLH]` database prefix, sparse history table, domain logic in pure Python, `STORE=local|notion`.
+Mirrors **maintenance-manager**: hub page, Notion data sources, domain logic in pure Python,
+a thin store layer, Streamlit UI.
 
 ---
 
-## 1. Concepts
+## 1. Concepts (v2)
 
 | Concept | Meaning |
 |---------|---------|
-| **Occasion** | General type: Birthday, Christmas, … — not “Christmas 2025” |
-| **Season** | One person × one occasion × one **Year** (e.g. Alex · Christmas · 2025) |
-| **Current Items** | Gift ideas for an open season (checkbox **Purchased** still visible until close) |
-| **Gifts Given** | Historical log after a season closes (like `[HMH] Completions`) |
-| **Person Occasions** | Many-to-many: which people participate in which occasion types |
+| **Occasion** | General type: Birthday, Christmas, … (not "Christmas 2025") |
+| **Recipient** | A row in People: a person, or a group (`Is group` + `Members`) |
+| **Idea** | A gift idea for one recipient. Not tied to an occasion until purchased |
+| **Purchase** | Ticking *Purchased* stamps the idea with the board's Occasion + Year |
+| **Archived gift** | History: purchased ideas after the occasion passes, plus ideas archived by hand |
 
-There is **no** “Relationship” (family/friend) column on People. Profile text lives in **Preferences** only.
+Which recipients appear on an occasion board comes from **People → Occasions** (relation);
+the v1 Person Occasions table is gone. **Order:** fixed-date holidays use People → Sort order
+(blank last, then name); Birthday sorts by birthday month/day, with Sort order as tiebreaker
+(no birthday last).
 
 ---
 
-## 2. When is a season open?
+## 2. Dates and closing
 
 ```text
-occasion_end(person, occasion, year):
-  if occasion.date_source == fixed:
-    return date(year, occasion.month, occasion.day)
-  if occasion.date_source == person_birthday:
-    return birthday date in `year` from People.Birthday
+occasion_end(recipient, occasion, year):
+  fixed            → date(year, Month, Day)
+  person_birthday  → recipient's Birthday in `year` (Feb 29 → Feb 28); None for groups
 ```
 
-Season is **open** while `today <= occasion_end` (timezone `America/New_York` by default).
+A season is **open** while `today <= end` (timezone `America/New_York` by default). With no end
+date it stays open until the calendar year is over.
 
-**UI shows** all non-archived Current Items for that season regardless of Purchased.  
-**On close** (auto on app load + manual “Close past seasons”):
+**Close** (on first load each session + "Close past seasons" button): every purchased idea whose
+occasion has passed → one **Archived gifts** row (`Purchased = true`, `Given on` = end date) and
+the idea is moved to Notion's trash. Unpurchased ideas are never auto-archived.
 
-1. Each **Purchased** item → one **Gifts Given** row (`What` = gift idea, `Given on` = occasion end or today).
-2. All items for that season → `Archived = true` (unpurchased ideas disappear from the active board but stay in Notion).
+**Archive by hand** (board button): idea → Archived gifts with `Purchased = false`, then trashed.
 
 ---
 
-## 3. Notion schema
+## 3. Notion schema (v2)
 
-### `[GLH] Occasions`
+### `[GLM] Occasions`
+Occasion (title) · Date source (select: `fixed` | `person_birthday`) · Month · Day (number) ·
+Active (checkbox) · Notes
 
-| Property | Type | Notes |
-|----------|------|-------|
-| Occasion | title | Birthday, Christmas, … |
-| Date source | select | `fixed` \| `person_birthday` |
-| Month / Day | number | Required for `fixed` |
-| Active | checkbox | |
-| Notes | text | Optional (e.g. movable feasts: document manual end date later) |
+### `[GLM] People`
+Name (title) · Birthday (date) · Occasions (relation → Occasions) · Sort order (number) ·
+Active · Is self · Is group · Askable for wish list (checkbox) · Members / Groups (self-relation) ·
+Done for (multi-select, e.g. `Christmas 2026`: person checked off for that occasion + year
+from the board; open ideas are kept)
 
-### `[GLH] People`
+### `[GLM] Ideas`
+Gift idea (title) · Gifts for (relation → People, first one used) · Purchased (checkbox) ·
+Occasion (relation) · Year (number) · Link (url) · Ask from (relation → People: who you could
+suggest it to) · Notes. Occasion/Year are stamped when purchased; an open idea may also be
+pre-tagged with an Occasion, and then shows only on that board.
 
-| Property | Type |
-|----------|------|
-| Name | title |
-| Birthday | date | Required for Birthday occasion per person |
-| Preferences | text | Catch-all interests / sizes / notes |
-| Active | checkbox |
-| Is self | checkbox | Wish list person |
-
-### `[GLH] Person Occasions`
-
-| Property | Type |
-|----------|------|
-| Mapping | title | e.g. `Alex · Christmas` |
-| Person | relation |
-| Occasion | relation |
-
-### `[GLH] Current Items`
-
-| Property | Type |
-|----------|------|
-| Gift idea | title |
-| Person | relation |
-| Occasion | relation |
-| Year | number |
-| Purchased | checkbox |
-| Link | url |
-| Notes | text |
-| Archived | checkbox |
-
-### `[GLH] Gifts Given`
-
-| Property | Type |
-|----------|------|
-| Name | title | Short label |
-| Person | relation |
-| Occasion | relation |
-| Year | number |
-| Given on | date |
-| What | text |
-| Notes | text |
-
-No reaction field.
+### `[GLM] Archived gifts`
+Name (title: the gift) · Gifts for · From (relation → People: who gave it to you) · Occasion ·
+Year · Given on (date) · Link · Ask from · Purchased (true = given, false = archived idea) ·
+Notes · What (legacy text; the app reads it, falling back to Name). Archiving copies every
+Ideas field.
 
 ---
 
 ## 4. Repo layout
 
 ```text
-src/gift_list_hub/
-  models.py
-  config.py
-  domain/season.py      # occasion_end, close_season
-  store/base.py, local.py, factory.py
-  ui/app.py
-  scripts/seed_local_data.py
-tests/test_season.py
+src/gift_manager/
+  config.py                 # Settings (.env / .streamlit/secrets.toml)
+  models.py                 # Occasion, Person, Idea, ArchivedGift
+  domain/season.py          # end dates, open/past
+  domain/board.py           # who's on a board, which ideas show, closing, archiving
+  integrations/notion/      # client helpers + page ↔ model mappers
+  store/base.py             # GiftStore protocol
+  store/notion.py           # Notion implementation
+  store/cached.py           # 60 s read cache, cleared on every write
+  store/memory.py           # tests + demo mode (GIFT_MANAGER_DEMO=1 / `just demo`)
+  feedback.py               # optional GitHub-issue feedback
+  ui/app.py                 # Streamlit entry: season board
+  ui/setup_page.py          # Setup status page
+  ui/auth.py                # optional Google sign-in + email allowlist
+src/gift_list_hub/ui/app.py # legacy Streamlit Cloud path, forwards to gift_manager
+tests/
 ```
-
-**v1 Streamlit:** pick occasion + year → board by person → toggle Purchased → history → close past seasons. **UX is mockup-gated** (§6–§8).
-
-**v1.1:** Notion store parity with maintenance-hub client pattern.
-
----
 
 ## 5. Movable feasts (later)
 
@@ -157,16 +129,23 @@ flowchart LR
 | **Build** | Spot-check PRs / screenshots | Code + `just check` | UI_ACCEPTANCE self-check green |
 | **Parity** | Compare app vs approved PNG | Fix deltas until match | Owner: **implementation matches** |
 
-**Approved mockup (canonical):** none yet — candidates below await your approval.
+**Approved mockups (canonical):** [ui-mockup-v3-season-board-approved.png](./images/ui-mockup-v3-season-board-approved.png)
+(Done checkbox, inline ✎ edit, "＋ More details"; approved 2026-11-29) on top of
+[ui-mockup-v2-season-board-approved.png](./images/ui-mockup-v2-season-board-approved.png)
+(source `images/mockup-src/season-board-v2.html`). Layout approved 2026-11-29; palette
+"A2 medium cornflower" chosen the same day. Owner requirement: the left nav must collapse
+(especially on mobile).
 
-**In review:**
+| Token | Hex | Use |
+|-------|-----|-----|
+| Background | `#b8cdf4` | page background (pastel cornflower) |
+| Sidebar | `#e8effc` | left nav |
+| Cards / inputs | `#ffffff` | recipient cards, stat tiles, inputs |
+| Primary | `#3461c1` | buttons, checkboxes, progress, links, selected pill |
+| Soft primary | `#e1e9fb` | tags, chips, avatars |
+| Text | `#1e2f55` | body text; muted `#5d6e93` |
+| Attention | `#b4532a` on `#fbe4da` | "Needs a gift" tag only |
 
-| Screen | Candidate file |
-|--------|----------------|
-| Season board | [ui-mockup-v1-season-board-candidate.jpg](./images/ui-mockup-v1-season-board-candidate.jpg) |
-| Setup Wizard | [ui-mockup-v1-setup-wizard-candidate.jpg](./images/ui-mockup-v1-setup-wizard-candidate.jpg) |
-
-After approval, agent copies/renames to `ui-mockup-v1-*-approved.jpg` and records the date in the revision log.
 
 Agents must read [AGENTS.md](../AGENTS.md) before UI work.
 
@@ -182,10 +161,10 @@ See [FEATURES.md](./FEATURES.md). Implementation sign-off uses [UI_ACCEPTANCE.md
 
 **v1 screens:**
 
-1. **Season board** — sidebar season controls + per-person gift list + history (primary mockup).
-2. **Setup Wizard** — manual setup checklist + env snapshot (secondary mockup).
+1. **Season board** — sidebar season controls + per-recipient cards + gift history (approved mockup).
+2. **Setup** — connection status and links (functional; no mockup planned unless you want one).
 
-**Current implementation** is a functional prototype; **visual parity** with approved mockups is tracked explicitly and is not considered complete until §6 Loop 2 passes.
+**Current implementation** is a functional v2 prototype; **visual parity** with approved mockups is tracked explicitly and is not considered complete until §6 Loop 2 passes.
 
 ---
 
@@ -195,3 +174,6 @@ See [FEATURES.md](./FEATURES.md). Implementation sign-off uses [UI_ACCEPTANCE.md
 |------|--------|
 | 2026-11-27 | Initial architecture + Notion schema |
 | 2026-11-27 | Mockup-gated UI workflow; v1 UI candidates in `docs/images/` (**pending approval**) |
+| 2026-11-29 | v2 schema (People.Occasions, groups, Ideas, Archived gifts); `gift_manager` package with Notion store; v2 season board mockup candidate |
+| 2026-11-29 | Owner approved v2 season board layout; palette A2 medium cornflower (green rejected); collapsible nav required |
+| 2026-11-29 | Schema trimmed by owner (no size/price/priority etc.); People.Done for added; v3 board approved (Done, inline edit, More details; no drawer) |

@@ -1,4 +1,4 @@
-# Agent instructions (gift_list_hub)
+# Agent instructions (gift_manager)
 
 ## UI work — mockup gate (required)
 
@@ -17,6 +17,11 @@ Non-UI work (domain, Notion store, tests) is not mockup-gated but should not fig
 just check
 ```
 
+`just check` runs ruff lint, `ruff format --check`, and pytest. `just setup` installs a
+pre-push hook that runs it automatically, and GitHub Actions runs the same checks (`just ci`,
+plus actionlint) on every PR and push to `main`. Fix failures with `just lint` / `just format`.
+The ruff `rev` in `.pre-commit-config.yaml` must match the `ruff>=` floor in `pyproject.toml`.
+
 ## Labels (when using GitHub backlog)
 
 | Item | Value |
@@ -26,11 +31,11 @@ just check
 
 | Area | Files |
 |------|--------|
-| **ui** | `src/gift_list_hub/ui/` |
-| **store** | `src/gift_list_hub/store/` |
-| **domain** | `src/gift_list_hub/domain/` |
-| **notion** | `docs/NOTION_SETUP.md`, future `integrations/notion/` |
+| **ui** | `src/gift_manager/ui/` |
+| **store** | `src/gift_manager/store/` |
+| **domain** | `src/gift_manager/domain/` |
+| **notion** | `docs/NOTION_SETUP.md`, `src/gift_manager/integrations/notion/` |
 
 ## User workflow
 
-`just ui` → port **8766**. First-time: [docs/SETUP_WIZARD.md](docs/SETUP_WIZARD.md).
+`just ui` → port **8766** (`just demo` for sample data). First-time: `just wizard` / [docs/SETUP_WIZARD.md](docs/SETUP_WIZARD.md).

@@ -1,6 +1,12 @@
 """Legacy Streamlit entry path for Streamlit Cloud (forwards to gift_manager)."""
 
-from gift_manager.ui.app import main
+import sys
+from pathlib import Path
 
-if __name__ == "__main__":
-    main()
+_SRC = Path(__file__).resolve().parents[2]
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+from gift_manager.ui.app import main  # noqa: E402
+
+main()
