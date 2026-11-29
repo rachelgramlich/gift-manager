@@ -89,6 +89,11 @@ class NotionGiftStore(GiftStore):
         for idea in ideas:
             self.upsert_idea(idea)
 
+    def set_done_for(self, person_id: str, labels: tuple[str, ...]) -> None:
+        self._client.pages.update(
+            page_id=person_id, properties={"Done for": nc.multi_select_prop(list(labels))}
+        )
+
     def delete_ideas(self, idea_ids: list[str]) -> None:
         for idea_id in idea_ids:
             self._client.pages.update(page_id=idea_id, in_trash=True)

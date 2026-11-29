@@ -52,16 +52,21 @@ Active (checkbox) · Notes
 
 ### `[GLM] People`
 Name (title) · Birthday (date) · Occasions (relation → Occasions) · Sort order (number) ·
-Active · Is self · Is group · Askable for wish list (checkbox) · Members / Groups (self-relation)
+Active · Is self · Is group · Askable for wish list (checkbox) · Members / Groups (self-relation) ·
+Done for (multi-select, e.g. `Christmas 2026`: person checked off for that occasion + year
+from the board; open ideas are kept)
 
 ### `[GLM] Ideas`
 Gift idea (title) · Gifts for (relation → People, first one used) · Purchased (checkbox) ·
-Occasion (relation) · Year (number) — both set only when purchased · Link (url) · Notes ·
-Ask from (relation → People: who might know what they want)
+Occasion (relation) · Year (number) · Link (url) · Ask from (relation → People: who you could
+suggest it to) · Notes. Occasion/Year are stamped when purchased; an open idea may also be
+pre-tagged with an Occasion, and then shows only on that board.
 
 ### `[GLM] Archived gifts`
-Name (title, e.g. `2025 · Sam · Christmas`) · Gifts for · Occasion · Year · Given on (date) ·
-What (text) · Purchased (checkbox: true = given, false = archived idea) · Notes
+Name (title: the gift) · Gifts for · From (relation → People: who gave it to you) · Occasion ·
+Year · Given on (date) · Link · Ask from · Purchased (true = given, false = archived idea) ·
+Notes · What (legacy text; the app reads it, falling back to Name). Archiving copies every
+Ideas field.
 
 ---
 
@@ -124,7 +129,9 @@ flowchart LR
 | **Build** | Spot-check PRs / screenshots | Code + `just check` | UI_ACCEPTANCE self-check green |
 | **Parity** | Compare app vs approved PNG | Fix deltas until match | Owner: **implementation matches** |
 
-**Approved mockup (canonical):** [ui-mockup-v2-season-board-approved.png](./images/ui-mockup-v2-season-board-approved.png)
+**Approved mockups (canonical):** [ui-mockup-v3-season-board-approved.png](./images/ui-mockup-v3-season-board-approved.png)
+(Done checkbox, inline ✎ edit, "＋ More details"; approved 2026-11-29) on top of
+[ui-mockup-v2-season-board-approved.png](./images/ui-mockup-v2-season-board-approved.png)
 (source `images/mockup-src/season-board-v2.html`). Layout approved 2026-11-29; palette
 "A2 medium cornflower" chosen the same day. Owner requirement: the left nav must collapse
 (especially on mobile).
@@ -169,3 +176,4 @@ See [FEATURES.md](./FEATURES.md). Implementation sign-off uses [UI_ACCEPTANCE.md
 | 2026-11-27 | Mockup-gated UI workflow; v1 UI candidates in `docs/images/` (**pending approval**) |
 | 2026-11-29 | v2 schema (People.Occasions, groups, Ideas, Archived gifts); `gift_manager` package with Notion store; v2 season board mockup candidate |
 | 2026-11-29 | Owner approved v2 season board layout; palette A2 medium cornflower (green rejected); collapsible nav required |
+| 2026-11-29 | Schema trimmed by owner (no size/price/priority etc.); People.Done for added; v3 board approved (Done, inline edit, More details; no drawer) |

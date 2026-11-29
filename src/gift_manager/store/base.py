@@ -24,6 +24,10 @@ class GiftStore(Protocol):
 
     def save_ideas(self, ideas: list[Idea]) -> None: ...
 
+    def set_done_for(self, person_id: str, labels: tuple[str, ...]) -> None:
+        """Replace a person's "Done for" labels (e.g. ("Christmas 2026",))."""
+        ...
+
     def delete_ideas(self, idea_ids: list[str]) -> None:
         """Remove ideas from the active list (Notion: move to trash, recoverable)."""
         ...

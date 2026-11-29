@@ -278,3 +278,24 @@ def test_archived_name_is_used_when_what_is_empty(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(nc, "paginate_data_source", lambda _c, ds: [page])
     (gift,) = store.list_archived_gifts()
     assert gift.what == "Robe" and gift.from_person_ids == ("p2",)
+
+
+def test_done_for_reads_and_writes(monkeypatch: pytest.MonkeyPatch, fake) -> None:
+    store, client = fake
+    page = {
+        "id": "p9",
+        "properties": {
+            "Name": _title("Dad"),
+            "Active": _check(True),
+            "Done for": {"type": "multi_select", "multi_select": [{"name": "Christmas 2026"}]},
+        },
+    }
+    monkeypatch.setattr(nc, "paginate_data_source", lambda _c, ds: [page])
+    assert store.list_people()[0].done_for == ("Christmas 2026",)
+    store.set_done_for("p9", ("Christmas 2026", "Birthday 2026"))
+    client.pages.update.assert_called_with(
+        page_id="p9",
+        properties={
+            "Done for": {"multi_select": [{"name": "Christmas 2026"}, {"name": "Birthday 2026"}]}
+        },
+    )

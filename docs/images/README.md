@@ -8,4 +8,4 @@ Source HTML lives in `mockup-src/`; re-render with headless Chrome at 1440px wid
 Workflow: [UI_APPROVAL_WORKFLOW.md](../UI_APPROVAL_WORKFLOW.md).
 
 
-| `ui-mockup-v3-season-board-candidate.png` | **In review:** Done checkbox, inline edit (✎), "＋ More details" on add (no drawer) |
+| `ui-mockup-v3-season-board-approved.png` | **Approved 2026-11-29:** Done checkbox, inline edit (✎), "＋ More details" on add (no drawer). Supersedes v2 for these parts |

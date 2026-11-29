@@ -50,6 +50,12 @@ class MemoryGiftStore(GiftStore):
         for idea in ideas:
             self.upsert_idea(idea)
 
+    def set_done_for(self, person_id: str, labels: tuple[str, ...]) -> None:
+        self.people = [
+            replace(p, done_for=tuple(labels)) if p.person_id == person_id else p
+            for p in self.people
+        ]
+
     def delete_ideas(self, idea_ids: list[str]) -> None:
         for idea_id in idea_ids:
             self.ideas.pop(idea_id, None)
@@ -67,7 +73,14 @@ def demo_store(today: date) -> MemoryGiftStore:
         Person("p-self", "Me", date(1990, 3, 3), ("occ-xmas", "occ-bday"), 0, is_self=True),
         Person("p-sam", "Sam", date(1989, 7, 12), ("occ-xmas", "occ-bday", "occ-val"), 1),
         Person("p-mom", "Mom", date(1960, 12, 30), ("occ-xmas", "occ-bday"), 2),
-        Person("p-dad", "Dad", date(1958, 4, 18), ("occ-xmas", "occ-bday"), 3),
+        Person(
+            "p-dad",
+            "Dad",
+            date(1958, 4, 18),
+            ("occ-xmas", "occ-bday"),
+            3,
+            done_for=(f"Christmas {y}",),
+        ),
         Person(
             "p-smiths",
             "The Smiths",

@@ -25,7 +25,9 @@ just check     # lint + format check + tests (also runs on git push and in CI)
   *purchased* stamps the idea with the selected occasion and year.
 - After that occasion's date (Christmas = Dec 25; Birthday = that person's birthday), purchased
   ideas move to **Archived gifts** (your gift history). Unbought ideas stay for next time.
-- You can archive an idea by hand when it's no longer relevant.
+- You can archive an idea by hand when it's no longer relevant (✎ → Archive).
+- Tick **Done** on a person to check them off for this occasion and year, even with ideas
+  left; they move to a "Done" list at the bottom (stored in People → Done for).
 
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Notion IDs:
 [docs/NOTION_SETUP.md](docs/NOTION_SETUP.md) · Setup & deploy:

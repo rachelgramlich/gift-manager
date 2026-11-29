@@ -126,3 +126,13 @@ def number_or_clear(value: float | int | None) -> dict[str, Any]:
 
 def date_or_clear(iso_date: str | None) -> dict[str, Any]:
     return {"date": {"start": iso_date} if iso_date else None}
+
+
+def multi_select_names(prop: dict[str, Any] | None) -> list[str]:
+    if not prop or prop.get("type") != "multi_select":
+        return []
+    return [str(o.get("name", "")) for o in prop.get("multi_select") or [] if o.get("name")]
+
+
+def multi_select_prop(names: list[str]) -> dict[str, Any]:
+    return {"multi_select": [{"name": n} for n in names]}

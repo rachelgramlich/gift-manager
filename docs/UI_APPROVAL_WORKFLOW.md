@@ -59,5 +59,6 @@ See [AGENTS.md](../AGENTS.md) for repo-specific agent rules.
 | Screen | Candidate | Approved |
 |--------|-----------|----------|
 | Season board (v2) | — | `ui-mockup-v2-season-board-approved.png` (2026-11-29, cornflower A2) |
+| Season board (v3) | — | `ui-mockup-v3-season-board-approved.png` (2026-11-29, Done + inline edit) |
 
 **Next:** implementation parity (Loop 2) against the approved PNG.

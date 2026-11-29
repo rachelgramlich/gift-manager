@@ -54,6 +54,7 @@ def page_to_person(page: dict[str, Any]) -> Person:
         askable_for_wish_list=_checkbox(props, "Askable for wish list", True),
         is_group=_checkbox(props, "Is group", False),
         member_ids=tuple(nc.relation_ids(props.get("Members"))),
+        done_for=tuple(nc.multi_select_names(props.get("Done for"))),
         notion_url=str(page.get("url") or ""),
     )
 

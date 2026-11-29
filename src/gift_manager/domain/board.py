@@ -40,6 +40,23 @@ def recipients_for_occasion(people: list[Person], occasion: Occasion) -> list[Pe
     return sorted(rows, key=_manual_order)
 
 
+def done_label(occasion: Occasion, year: int) -> str:
+    return f"{occasion.name} {year}"
+
+
+def is_done(person: Person, occasion: Occasion, year: int) -> bool:
+    return done_label(occasion, year) in person.done_for
+
+
+def set_done(store: GiftStore, person: Person, occasion: Occasion, year: int, done: bool) -> None:
+    """Tick/untick a person for one occasion + year; open ideas are left alone."""
+    label = done_label(occasion, year)
+    labels = [x for x in person.done_for if x != label]
+    if done:
+        labels.append(label)
+    store.set_done_for(person.person_id, tuple(labels))
+
+
 def board_ideas(ideas: list[Idea], *, occasion_id: str, year: int) -> dict[str, list[Idea]]:
     """Per recipient: open ideas first, then ideas bought for this occasion + year.
 

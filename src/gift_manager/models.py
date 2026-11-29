@@ -31,6 +31,7 @@ class Person:
     is_group: bool = False
     member_ids: tuple[str, ...] = ()
     notion_url: str = ""
+    done_for: tuple[str, ...] = ()  # "Done for" labels like "Christmas 2026"
 
 
 @dataclass(frozen=True)

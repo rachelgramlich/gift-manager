@@ -79,3 +79,14 @@ def test_idea_subline() -> None:
     assert idea_subline(idea, {"mom": MOM}) == (
         "Bought · [link ↗](https://x.test) · :blue-badge[ask Mom] · n"
     )
+
+
+def test_stats_count_done_people_as_covered() -> None:
+    stats = board_stats([ME, SAM, MOM], {}, done_ids={"mom"})
+    assert (stats.covered, stats.to_cover) == (1, 2)
+
+
+def test_header_countdown_without_any_birthdays() -> None:
+    assert header_countdown(BDAY, [ME], year=2026, today=TODAY) == (
+        "Add birthdays in Notion to see dates"
+    )

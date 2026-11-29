@@ -62,6 +62,10 @@ class CachedGiftStore(GiftStore):
         self.clear()
         self._inner.save_ideas(ideas)
 
+    def set_done_for(self, person_id: str, labels: tuple[str, ...]) -> None:
+        self.clear()
+        self._inner.set_done_for(person_id, labels)
+
     def delete_ideas(self, idea_ids: list[str]) -> None:
         self.clear()
         self._inner.delete_ideas(idea_ids)

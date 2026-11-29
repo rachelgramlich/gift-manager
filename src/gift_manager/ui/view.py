@@ -17,6 +17,8 @@ CSS = """
   }
   [class*="st-key-card-"] { box-shadow: 0 1px 3px rgba(30, 50, 100, .07); }
   .gm-head { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; }
+  /* Streamlit pulls markdown up with a -1rem margin, which clips the avatar in a row. */
+  [data-testid="stMarkdownContainer"]:has(> .gm-head) { margin-bottom: 0 !important; }
   .gm-avatar { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid;
     place-items: center; background: #e1e9fb; color: #3461c1; font-weight: 700; font-size: 14px; }
   .gm-name { font-size: 18px; font-weight: 700; flex: 1; color: #1e2f55; }
@@ -46,6 +48,12 @@ CSS = """
   [class*="st-key-card-"] [data-testid="stExpander"] summary {
     padding: 0 0 2px; font-size: 13px; color: #5d6e93;
   }
+  .gm-done-h { margin: 22px 0 4px; font-size: 13px; text-transform: uppercase;
+    letter-spacing: .05em; color: #3b4f80; font-weight: 700; }
+  [class*="st-key-donerow-"] { background: #ffffff; border-radius: 12px; }
+  .gm-tick { display: inline-grid; place-items: center; width: 20px; height: 20px;
+    border-radius: 50%; background: #3461c1; color: #fff; font-size: 12px; margin-right: 4px; }
+  [class*="st-key-panel-"] { background: #f4f7fe; }
   @media (max-width: 640px) {
     .gm-stat { min-width: 0; flex: 1 1 40%; max-width: none; padding: 8px 12px; }
     .gm-stat b { font-size: 20px; }
@@ -94,10 +102,17 @@ def status_tag(
     return Tag("Needs a gift", "orange")
 
 
-def board_stats(recipients: list[Person], grouped: dict[str, list[Idea]]) -> Stats:
+def board_stats(
+    recipients: list[Person], grouped: dict[str, list[Idea]], done_ids: set[str] | None = None
+) -> Stats:
+    """ "Covered" = bought something for them, or checked them off as done."""
+    done_ids = done_ids or set()
     others = [r for r in recipients if not r.is_self]
     rows = [i for r in recipients for i in grouped.get(r.person_id, [])]
-    covered = sum(any(i.purchased for i in grouped.get(r.person_id, [])) for r in others)
+    covered = sum(
+        r.person_id in done_ids or any(i.purchased for i in grouped.get(r.person_id, []))
+        for r in others
+    )
     bought = sum(i.purchased for i in rows)
     return Stats(len(recipients), covered, len(others), bought, len(rows) - bought)
 
@@ -123,6 +138,8 @@ def header_countdown(
         if end and end >= today:
             upcoming.append((end, person.name))
     if not upcoming:
+        if not any(p.birthday for p in recipients):
+            return "Add birthdays in Notion to see dates"
         return "No more birthdays this year" if year <= today.year else ""
     end, name = min(upcoming)
     days = (end - today).days
@@ -169,7 +186,7 @@ def card_header_html(person: Person, tag: Tag) -> str:
 def stats_html(stats: Stats) -> str:
     tiles = [
         (str(stats.recipients), "recipients" if stats.recipients != 1 else "recipient"),
-        (f"{stats.covered} / {stats.to_cover}", "people covered"),
+        (f"{stats.covered} / {stats.to_cover}", "covered or done"),
         (str(stats.bought), "gifts bought" if stats.bought != 1 else "gift bought"),
         (str(stats.open_ideas), "ideas still open" if stats.open_ideas != 1 else "idea still open"),
     ]

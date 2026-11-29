@@ -146,3 +146,17 @@ def test_archive_copies_link_and_ask_from() -> None:
         ideas=[idea], people=[SAM], occasions=[XMAS], today=date(2026, 1, 1)
     ).archived
     assert (gift.link, gift.ask_from_person_ids, gift.notes) == ("https://l", ("zed",), "n")
+
+
+def test_done_is_per_occasion_and_year_and_keeps_ideas() -> None:
+    from gift_manager.domain.board import done_label, is_done, set_done
+
+    store = MemoryGiftStore(occasions=[XMAS], people=[SAM], ideas=[Idea("a", "Book", "sam")])
+    set_done(store, SAM, XMAS, 2026, True)
+    sam = store.list_people()[0]
+    assert sam.done_for == ("Christmas 2026",) and done_label(XMAS, 2026) == "Christmas 2026"
+    assert is_done(sam, XMAS, 2026) and not is_done(sam, XMAS, 2027)
+    assert not is_done(sam, BDAY, 2026)
+    assert [i.title for i in store.list_ideas()] == ["Book"]
+    set_done(store, sam, XMAS, 2026, False)
+    assert store.list_people()[0].done_for == ()

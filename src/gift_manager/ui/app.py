@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import sys
+from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -20,8 +21,11 @@ from gift_manager.config import get_settings
 from gift_manager.domain.board import (
     archive_idea,
     board_ideas,
+    done_label,
+    is_done,
     recipients_for_occasion,
     run_season_closes,
+    set_done,
     set_purchased,
 )
 from gift_manager.domain.season import occasion_end_date
@@ -37,6 +41,7 @@ from gift_manager.ui.view import (
     card_meta,
     header_countdown,
     idea_subline,
+    plural,
     stats_html,
     status_tag,
 )
@@ -71,6 +76,15 @@ def next_occasion_index(occasions: list[Occasion], people: list[Person], today: 
     return min(range(len(occasions)), key=lambda i: soonest(occasions[i]))
 
 
+def default_year(occasion: Occasion, people: list[Person], today: date) -> int:
+    """This year if the occasion is still ahead for anyone on its list, else next year."""
+    for person in recipients_for_occasion(people, occasion) or [Person("", "")]:
+        end = occasion_end_date(occasion=occasion, person=person, year=today.year)
+        if end is None or end >= today:
+            return today.year
+    return today.year + 1
+
+
 def _names(ids: tuple[str, ...], people_by_id: dict[str, Person]) -> str:
     return ", ".join(people_by_id[i].name for i in ids if i in people_by_id)
 
@@ -91,7 +105,17 @@ def _sidebar(
             key="occasion",
         )
         occasion = by_id.get(picked or "", default)
-        year = int(st.number_input("Year", 2000, 2100, value=today.year, step=1))
+        # Default to the next time this occasion comes around (Valentine's in Nov → next year).
+        year = int(
+            st.number_input(
+                "Year",
+                2000,
+                2100,
+                value=default_year(occasion, people, today),
+                step=1,
+                key=f"year-{occasion.occasion_id}",
+            )
+        )
         if st.button("Close past seasons", use_container_width=True):
             n = run_season_closes(store, today=today)
             st.toast(f"Archived {n} gift(s)." if n else "Nothing to close.")
@@ -113,19 +137,107 @@ def _sidebar(
     return occasion, year
 
 
-def _idea_row(
-    idea: Idea,
-    *,
-    store: GiftStore,
-    occasion: Occasion,
-    year: int,
-    people: list[Person],
-    occasions: list[Occasion],
-    people_by_id: dict[str, Person],
-) -> None:
+def _occasion_picker(label: str, occasions: list[Occasion], current: str | None, key: str):
+    """Selectbox over "Any" + occasions; returns an occasion_id or None."""
+    ids = [None, *[o.occasion_id for o in occasions]]
+    names = {o.occasion_id: o.name for o in occasions}
+    index = ids.index(current) if current in ids else 0
+    return st.selectbox(
+        label,
+        ids,
+        index=index,
+        format_func=lambda oid: names.get(oid, "?") if oid else "Any (every board)",
+        key=key,
+    )
+
+
+def _person_picker(label: str, people: list[Person], current: tuple[str, ...], key: str):
+    by_id = {p.person_id: p for p in people}
+    return st.multiselect(
+        label,
+        list(by_id),
+        default=[pid for pid in current if pid in by_id],
+        format_func=lambda pid: by_id[pid].name,
+        key=key,
+        placeholder="Who you could suggest it to",
+    )
+
+
+def _detail_fields(
+    key: str, *, idea: Idea | None, occasions: list[Occasion], askable: list[Person]
+) -> tuple[str, list[str], str | None, str]:
+    """Link / Ask from / Occasion / Notes, two per row (stacks on phones)."""
+    row1 = st.columns(2)
+    with row1[0]:
+        link = st.text_input(
+            "Link",
+            value=idea.link if idea else "",
+            key=f"{key}-link",
+            placeholder="Where to buy it (https://…)",
+        )
+    with row1[1]:
+        ask = _person_picker(
+            "Ask from", askable, idea.ask_from_person_ids if idea else (), f"{key}-ask"
+        )
+    row2 = st.columns(2)
+    with row2[0]:
+        occ = _occasion_picker(
+            "Occasion", occasions, idea.occasion_id if idea else None, f"{key}-occ"
+        )
+    with row2[1]:
+        notes = st.text_input(
+            "Notes",
+            value=idea.notes if idea else "",
+            key=f"{key}-notes",
+            placeholder="Anything else (optional)",
+        )
+    return link.strip(), ask, occ, notes.strip()
+
+
+def _edit_panel(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
+    key = f"edit-{idea.idea_id}"
+    with st.container(border=True, key=f"panel-{idea.idea_id}"), st.form(key, border=False):
+        title = st.text_input("Gift idea", value=idea.title, key=f"{key}-title")
+        link, ask, occ, notes = _detail_fields(
+            key, idea=idea, occasions=ctx["occasions"], askable=ctx["askable"]
+        )
+        with st.container(horizontal=True, horizontal_alignment="right"):
+            archive = st.form_submit_button("Archive", width="content")
+            cancel = st.form_submit_button("Cancel", width="content")
+            save = st.form_submit_button("Save", type="primary", width="content")
+    if cancel:
+        st.session_state.pop("editing", None)
+        st.rerun()
+    if archive:
+        archive_idea(store, idea, people=ctx["people"], occasions=ctx["occasions"])
+        st.session_state.pop("editing", None)
+        st.toast(f"Archived “{idea.title}”.")
+        st.rerun()
+    if save:
+        if not title.strip():
+            st.error("Gift idea can't be empty.")
+            return
+        year = idea.year if occ == idea.occasion_id else None
+        store.upsert_idea(
+            replace(
+                idea,
+                title=title.strip(),
+                link=link,
+                ask_from_person_ids=tuple(ask),
+                occasion_id=occ,
+                year=year,
+                notes=notes,
+            )
+        )
+        st.session_state.pop("editing", None)
+        st.rerun()
+
+
+def _idea_row(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
+    occasion: Occasion = ctx["occasion"]
+    year: int = ctx["year"]
     # Horizontal container (not st.columns) so the row stays one line on phones.
-    row = st.container(horizontal=True, wrap=False, vertical_alignment="top", gap="small")
-    with row:
+    with st.container(horizontal=True, wrap=False, vertical_alignment="top", gap="small"):
         bought = st.checkbox(
             "Purchased",
             value=idea.purchased,
@@ -134,26 +246,33 @@ def _idea_row(
             width="content",
         )
         title = f":gray[~~{idea.title}~~]" if idea.purchased else f"**{idea.title}**"
-        sub = idea_subline(idea, people_by_id)
+        sub = idea_subline(idea, ctx["people_by_id"])
+        if idea.occasion_id and not idea.purchased:
+            occ_name = ctx["occ_names"].get(idea.occasion_id)
+            if occ_name:
+                sub = " · ".join(x for x in (sub, f"{occ_name} only") if x)
         st.markdown(title + (f"  \n:gray[{sub}]" if sub else ""), width="stretch")
-        archive = not idea.purchased and st.button(
-            ":material/archive:",
-            key=f"arch-{idea.idea_id}",
-            help="Archive this idea (moves it to Archived gifts)",
+        editing = st.session_state.get("editing") == idea.idea_id
+        if st.button(
+            ":material/edit:",
+            key=f"editbtn-{idea.idea_id}",
+            help="Edit this idea",
             type="tertiary",
             width="content",
-        )
+        ):
+            st.session_state["editing"] = None if editing else idea.idea_id
+            st.rerun()
     if bought != idea.purchased:
         store.upsert_idea(
             set_purchased(idea, purchased=bought, occasion_id=occasion.occasion_id, year=year)
         )
         st.rerun()
-    if archive:
-        archive_idea(store, idea, people=people, occasions=occasions)
-        st.rerun()
+    if editing:
+        _edit_panel(idea, store=store, ctx=ctx)
 
 
-def _add_idea_form(store: GiftStore, recipient: Person, askable: list[Person]) -> None:
+def _add_idea_form(store: GiftStore, recipient: Person, ctx: dict) -> None:
+    askable = [p for p in ctx["askable"] if p.person_id != recipient.person_id]
     with st.form(f"add-{recipient.person_id}", clear_on_submit=True, border=False):
         with st.container(horizontal=True, wrap=False, vertical_alignment="bottom"):
             title = st.text_input(
@@ -163,13 +282,9 @@ def _add_idea_form(store: GiftStore, recipient: Person, askable: list[Person]) -
                 width="stretch",
             )
             submitted = st.form_submit_button("Add", type="primary", width="content")
-        with st.expander("＋ link · ask someone"):
-            link = st.text_input("Link", placeholder="https://…")
-            ask = st.multiselect(
-                "Ask for advice",
-                [p for p in askable if p.person_id != recipient.person_id],
-                format_func=lambda p: p.name,
-                placeholder="Who might know what they want?",
+        with st.expander("＋ More details"):
+            link, ask, occ, notes = _detail_fields(
+                f"add-{recipient.person_id}", idea=None, occasions=ctx["occasions"], askable=askable
             )
         if submitted and title.strip():
             store.upsert_idea(
@@ -177,8 +292,10 @@ def _add_idea_form(store: GiftStore, recipient: Person, askable: list[Person]) -
                     idea_id="",
                     title=title.strip(),
                     recipient_id=recipient.person_id,
-                    link=link.strip(),
-                    ask_from_person_ids=tuple(p.person_id for p in ask),
+                    link=link,
+                    ask_from_person_ids=tuple(ask),
+                    occasion_id=occ,
+                    notes=notes,
                 )
             )
             st.rerun()
@@ -188,10 +305,20 @@ def _recipient_card(recipient: Person, ideas: list[Idea], **ctx) -> None:
     occasion: Occasion = ctx["occasion"]
     year: int = ctx["year"]
     people_by_id: dict[str, Person] = ctx["people_by_id"]
+    store: GiftStore = ctx["store"]
     end = occasion_end_date(occasion=occasion, person=recipient, year=year)
     tag = status_tag(recipient, ideas, end=end, today=ctx["today"], year=year)
     with st.container(border=True, key=f"card-{recipient.person_id}"):
-        st.markdown(card_header_html(recipient, tag), unsafe_allow_html=True)
+        with st.container(horizontal=True, wrap=False, vertical_alignment="center"):
+            st.markdown(card_header_html(recipient, tag), unsafe_allow_html=True, width="stretch")
+            if not recipient.is_self and st.checkbox(
+                "Done",
+                value=False,
+                key=f"done-{recipient.person_id}-{occasion.occasion_id}-{year}",
+                width="content",
+            ):
+                set_done(store, recipient, occasion, year, True)
+                st.rerun()
         meta = card_meta(recipient, ideas, occasion=occasion, year=year, people_by_id=people_by_id)
         st.markdown(f'<div class="gm-meta">{html.escape(meta)}</div>', unsafe_allow_html=True)
         if ideas:
@@ -199,16 +326,38 @@ def _recipient_card(recipient: Person, ideas: list[Idea], **ctx) -> None:
         else:
             st.markdown(":gray[_No ideas yet._]")
         for idea in ideas:
-            _idea_row(
-                idea,
-                store=ctx["store"],
-                occasion=occasion,
-                year=year,
-                people=ctx["people"],
-                occasions=ctx["occasions"],
-                people_by_id=people_by_id,
+            _idea_row(idea, store=store, ctx=ctx)
+        _add_idea_form(store, recipient, ctx)
+
+
+def _done_section(done: list[Person], grouped: dict[str, list[Idea]], ctx: dict) -> None:
+    occasion: Occasion = ctx["occasion"]
+    year: int = ctx["year"]
+    st.markdown(
+        f'<div class="gm-done-h">Done for {html.escape(done_label(occasion, year))} · '
+        f"{len(done)}</div>",
+        unsafe_allow_html=True,
+    )
+    for person in done:
+        ideas = grouped.get(person.person_id, [])
+        bought = sum(i.purchased for i in ideas)
+        open_n = len(ideas) - bought
+        with st.container(
+            border=True,
+            key=f"donerow-{person.person_id}",
+            horizontal=True,
+            wrap=False,
+            vertical_alignment="center",
+        ):
+            st.markdown(
+                f'<span class="gm-tick">✓</span> <b>{html.escape(person.name)}</b> · '
+                f"{bought} bought · {plural(open_n, 'open idea')} kept for next time",
+                unsafe_allow_html=True,
+                width="stretch",
             )
-        _add_idea_form(ctx["store"], recipient, ctx["askable"])
+            if st.button("Undo", key=f"undo-{person.person_id}", type="tertiary", width="content"):
+                set_done(ctx["store"], person, occasion, year, False)
+                st.rerun()
 
 
 def _history(store: GiftStore, people: list[Person], occasions: list[Occasion]) -> None:
@@ -285,7 +434,12 @@ def board_page() -> None:
             "</span></div>",
             unsafe_allow_html=True,
         )
-    st.markdown(stats_html(board_stats(recipients, grouped)), unsafe_allow_html=True)
+    done = [r for r in recipients if not r.is_self and is_done(r, occasion, year)]
+    active = [r for r in recipients if r not in done]
+    st.markdown(
+        stats_html(board_stats(recipients, grouped, done_ids={p.person_id for p in done})),
+        unsafe_allow_html=True,
+    )
 
     if not recipients:
         st.info(
@@ -300,14 +454,17 @@ def board_page() -> None:
         "people": people,
         "occasions": occasions,
         "people_by_id": {p.person_id: p for p in people},
-        "askable": [p for p in people if p.askable_for_wish_list and not p.is_group],
+        "askable": [p for p in people if p.askable_for_wish_list],
+        "occ_names": {o.occasion_id: o.name for o in occasions},
     }
     # One st.columns row per pair, so phones (where columns stack) keep the same order.
-    for start in range(0, len(recipients), 2):
+    for start in range(0, len(active), 2):
         cols = st.columns(2, gap="medium")
-        for col, recipient in zip(cols, recipients[start : start + 2], strict=False):
+        for col, recipient in zip(cols, active[start : start + 2], strict=False):
             with col:
                 _recipient_card(recipient, grouped.get(recipient.person_id, []), **ctx)
+    if done:
+        _done_section(done, grouped, ctx)
 
     _history(store, store.list_people(active_only=False), store.list_occasions(active_only=False))
 

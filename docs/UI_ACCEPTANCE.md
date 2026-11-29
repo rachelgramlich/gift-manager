@@ -11,7 +11,10 @@ Use after a UI change. Compare **approved** file in `docs/images/` (see [ARCHITE
 - [x] One card per recipient: holidays in Sort order, birthdays by date; groups show members
 - [x] Card: avatar, name, status tag (Your list / Covered / Needs a gift / Past), meta line, progress bar
 - [x] Each idea row: purchased control, title, optional link, ask-from chip, notes, archive (one line on phones)
-- [x] Add idea per recipient, with "+ link · ask someone"
+- [x] Add idea per recipient, with "＋ More details" (Link, Ask from, Occasion, Notes)
+- [x] ✎ inline edit per idea: Gift idea, Link, Ask from, Occasion, Notes; Save / Cancel / Archive
+- [x] Done checkbox per person (not on your own list); Done section at the bottom with Undo
+- [x] Year defaults to the next time the occasion comes around
 - [x] Gift history: recipient filter, newest first
 
 ## Setup
@@ -33,6 +36,6 @@ other than yourself (mockup sample showed 2 / 5).
 
 | Field | Value |
 |-------|--------|
-| Approved mockup file(s) | `ui-mockup-v2-season-board-approved.png` |
+| Approved mockup file(s) | `ui-mockup-v2-season-board-approved.png`, `ui-mockup-v3-season-board-approved.png` |
 | Compared on (date) | 2026-11-29 (agent self-check; owner sign-off pending) |
 | **Implementation matches** | Yes / No — notes: |
