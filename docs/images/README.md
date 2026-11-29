@@ -2,7 +2,7 @@
 
 | File | Status |
 |------|--------|
-| `ui-mockup-v2-season-board-candidate.png` | **Pending approval** |
+| `ui-mockup-v2-season-board-candidate.png` | Layout approved 2026-11-29; green palette pending |
 
 Source HTML lives in `mockup-src/`; re-render with headless Chrome at 1440px wide.
 When the owner approves, add `ui-mockup-v2-season-board-approved.png` (copy of the candidate) and

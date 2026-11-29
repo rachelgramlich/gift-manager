@@ -122,13 +122,15 @@ flowchart LR
 | **Build** | Spot-check PRs / screenshots | Code + `just check` | UI_ACCEPTANCE self-check green |
 | **Parity** | Compare app vs approved PNG | Fix deltas until match | Owner: **implementation matches** |
 
-**Approved mockup (canonical):** none yet.
+**Approved mockup (canonical):** v2 season board **layout** approved by owner 2026-11-29
+("I approve that design!"), with one change requested: a **green** color scheme. The approved
+PNG will be the green re-render once the palette is picked.
 
 **In review:**
 
 | Screen | Candidate file |
 |--------|----------------|
-| Season board (v2) | [ui-mockup-v2-season-board-candidate.png](./images/ui-mockup-v2-season-board-candidate.png) (source: `images/mockup-src/season-board-v2.html`) |
+| Season board (v2) | [ui-mockup-v2-season-board-candidate.png](./images/ui-mockup-v2-season-board-candidate.png) (source: `images/mockup-src/season-board-v2.html`): layout approved, palette → green pending |
 
 The v1 candidates referenced earlier were never committed. After approval, copy to
 `ui-mockup-v2-season-board-approved.png` and record the date below.
@@ -161,3 +163,4 @@ See [FEATURES.md](./FEATURES.md). Implementation sign-off uses [UI_ACCEPTANCE.md
 | 2026-11-27 | Initial architecture + Notion schema |
 | 2026-11-27 | Mockup-gated UI workflow; v1 UI candidates in `docs/images/` (**pending approval**) |
 | 2026-11-29 | v2 schema (People.Occasions, groups, Ideas, Archived gifts); `gift_manager` package with Notion store; v2 season board mockup candidate |
+| 2026-11-29 | Owner approved v2 season board layout; requested green palette (options in review) |
