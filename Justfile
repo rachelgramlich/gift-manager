@@ -21,10 +21,22 @@ test:
 check: lint test
 
 ui *ARGS:
-    uv run streamlit run src/gift_list_hub/ui/app.py --server.port 8766 {{ARGS}}
+    uv run streamlit run src/gift_manager/ui/app.py --server.port 8766 {{ARGS}}
 
 wizard:
-    @echo "Open docs/SETUP_WIZARD.md — or run \`just ui\` and go to Setup Wizard in the sidebar."
+    #!/usr/bin/env bash
+    set -euo pipefail
+    chmod +x scripts/setup-wizard.sh
+    exec ./scripts/setup-wizard.sh
 
-init-local-data:
-    uv run python -m gift_list_hub.scripts.seed_local_data
+link-secrets:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p .streamlit
+    if [[ -f secrets.toml ]]; then
+      ln -sf ../secrets.toml .streamlit/secrets.toml
+      echo "Linked .streamlit/secrets.toml → secrets.toml"
+    else
+      echo "No secrets.toml at repo root — copy secrets.toml.example to .streamlit/secrets.toml" >&2
+      exit 1
+    fi
