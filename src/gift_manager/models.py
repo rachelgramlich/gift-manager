@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from typing import Literal
+
+DateSource = Literal["fixed", "person_birthday"]
+
+
+@dataclass(frozen=True)
+class Occasion:
+    occasion_id: str
+    name: str
+    date_source: DateSource
+    month: int | None = None
+    day: int | None = None
+    active: bool = True
+    notion_url: str = ""
+
+
+@dataclass(frozen=True)
+class Person:
+    person_id: str
+    name: str
+    birthday: date | None = None
+    occasion_ids: tuple[str, ...] = ()
+    sort_order: int | None = None
+    active: bool = True
+    is_self: bool = False
+    askable_for_wish_list: bool = True
+    is_group: bool = False
+    member_ids: tuple[str, ...] = ()
+    notion_url: str = ""
+
+
+@dataclass(frozen=True)
+class Idea:
+    idea_id: str
+    title: str
+    recipient_id: str
+    purchased: bool = False
+    occasion_id: str | None = None
+    year: int | None = None
+    link: str = ""
+    notes: str = ""
+    ask_from_person_ids: tuple[str, ...] = ()
+    added_year: int | None = None
+    notion_url: str = ""
+
+
+@dataclass(frozen=True)
+class ArchivedGift:
+    gift_id: str
+    name: str
+    recipient_id: str
+    occasion_id: str | None = None
+    year: int | None = None
+    given_on: date | None = None
+    what: str = ""
+    purchased: bool = False
+    notes: str = ""
+    notion_url: str = ""
+
+
+CurrentItem = Idea
+GiftGiven = ArchivedGift
