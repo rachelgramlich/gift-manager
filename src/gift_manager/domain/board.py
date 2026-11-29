@@ -70,12 +70,6 @@ def set_purchased(idea: Idea, *, purchased: bool, occasion_id: str, year: int) -
     )
 
 
-def archive_label(*, year: int | None, recipient: Person | None, occasion: Occasion | None) -> str:
-    parts = [str(year) if year else "", recipient.name if recipient else "", ""]
-    parts[2] = occasion.name if occasion else "Archived idea"
-    return " · ".join(p for p in parts if p)
-
-
 def idea_to_archive(
     idea: Idea,
     *,
@@ -85,7 +79,7 @@ def idea_to_archive(
 ) -> ArchivedGift:
     return ArchivedGift(
         gift_id="",
-        name=archive_label(year=idea.year, recipient=recipient, occasion=occasion),
+        name=idea.title,
         recipient_id=idea.recipient_id,
         occasion_id=idea.occasion_id,
         year=idea.year,

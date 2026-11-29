@@ -74,7 +74,7 @@ def test_close_archives_only_past_purchases() -> None:
     pan = next(g for g in plan.archived if g.what == "Pan")
     assert pan.given_on == date(2025, 12, 25)
     assert pan.purchased and pan.notes == "n"
-    assert pan.name == "2025 · Sam · Christmas"
+    assert pan.name == "Pan" and pan.what == "Pan"
 
 
 def test_undated_group_purchase_closes_after_year_end() -> None:

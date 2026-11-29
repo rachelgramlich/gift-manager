@@ -329,3 +329,19 @@ def test_reads_detail_columns(monkeypatch: pytest.MonkeyPatch, fake) -> None:
     assert (idea.size, idea.color, idea.quantity, idea.price) == ("9.5", "White", 1, 85)
     assert (idea.priority, idea.recurring, idea.with_person_ids) == ("Medium", True, ("p2",))
     assert idea.alt_link == "https://alt.test"
+
+
+def test_archived_name_is_used_when_what_is_empty(monkeypatch: pytest.MonkeyPatch, fake) -> None:
+    store, _ = fake
+    page = {
+        "id": "a2",
+        "properties": {
+            "Name": _title("Robe"),
+            "Gifts for": _rel("p1"),
+            "What": _text(""),
+            "From": _rel("p2"),
+        },
+    }
+    monkeypatch.setattr(nc, "paginate_data_source", lambda _c, ds: [page])
+    (gift,) = store.list_archived_gifts()
+    assert gift.what == "Robe" and gift.from_person_ids == ("p2",)

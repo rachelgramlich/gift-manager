@@ -232,6 +232,9 @@ def _history(store: GiftStore, people: list[Person], occasions: list[Occasion]) 
                 if g.occasion_id in occ_by_id
                 else "",
                 "What": g.what,
+                "From": ", ".join(
+                    people_by_id[p].name for p in g.from_person_ids if p in people_by_id
+                ),
                 "Status": "Given" if g.purchased else "Archived idea",
                 "Notes": g.notes,
             }

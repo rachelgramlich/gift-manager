@@ -125,7 +125,8 @@ def page_to_archived_gift(page: dict[str, Any]) -> ArchivedGift:
         occasion_id=_first(nc.relation_ids(props.get("Occasion"))),
         year=_int_or_none(nc.number_value(props.get("Year"))),
         given_on=_iso_date(nc.date_start(props.get("Given on"))),
-        what=nc.plain_text(props.get("What")),
+        # Name is the gift itself; older rows kept it in the legacy What column.
+        what=nc.plain_text(props.get("What")) or nc.plain_text(props.get("Name")),
         purchased=nc.checkbox_value(props.get("Purchased")),
         notes=nc.plain_text(props.get("Notes")),
         notion_url=str(page.get("url") or ""),
