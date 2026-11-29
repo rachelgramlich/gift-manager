@@ -1,4 +1,4 @@
-# Agent instructions (gift_list_hub)
+# Agent instructions (gift_manager)
 
 ## UI work — mockup gate (required)
 
@@ -26,11 +26,11 @@ just check
 
 | Area | Files |
 |------|--------|
-| **ui** | `src/gift_list_hub/ui/` |
-| **store** | `src/gift_list_hub/store/` |
-| **domain** | `src/gift_list_hub/domain/` |
-| **notion** | `docs/NOTION_SETUP.md`, future `integrations/notion/` |
+| **ui** | `src/gift_manager/ui/` |
+| **store** | `src/gift_manager/store/` |
+| **domain** | `src/gift_manager/domain/` |
+| **notion** | `docs/NOTION_SETUP.md`, `src/gift_manager/integrations/notion/` |
 
 ## User workflow
 
-`just ui` → port **8766**. First-time: [docs/SETUP_WIZARD.md](docs/SETUP_WIZARD.md).
+`just ui` → port **8766** (`just demo` for sample data). First-time: `just wizard` / [docs/SETUP_WIZARD.md](docs/SETUP_WIZARD.md).

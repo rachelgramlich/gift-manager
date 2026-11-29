@@ -1,0 +1,235 @@
+"""Contract tests for NotionGiftStore against fake Notion pages (no network)."""
+
+from __future__ import annotations
+
+from datetime import date
+from unittest.mock import MagicMock
+
+import pytest
+
+from gift_manager.config import Settings
+from gift_manager.integrations.notion import client as nc
+from gift_manager.models import ArchivedGift, Idea
+from gift_manager.store.notion import NotionGiftStore
+
+
+def _rel(*ids: str) -> dict:
+    return {"type": "relation", "relation": [{"id": i} for i in ids]}
+
+
+def _title(text: str) -> dict:
+    return {"type": "title", "title": [{"plain_text": text}] if text else []}
+
+
+def _text(text: str) -> dict:
+    return {"type": "rich_text", "rich_text": [{"plain_text": text}] if text else []}
+
+
+def _check(v: bool) -> dict:
+    return {"type": "checkbox", "checkbox": v}
+
+
+def _num(v) -> dict:
+    return {"type": "number", "number": v}
+
+
+def _date(v: str | None) -> dict:
+    return {"type": "date", "date": {"start": v} if v else None}
+
+
+def _select(v: str | None) -> dict:
+    return {"type": "select", "select": {"name": v} if v else None}
+
+
+PAGES = {
+    "occ": [
+        {
+            "id": "o1",
+            "properties": {
+                "Occasion": _title("Christmas"),
+                "Date source": _select("fixed"),
+                "Month": _num(12),
+                "Day": _num(25),
+                "Active": _check(True),
+            },
+        },
+        {
+            "id": "o2",
+            "properties": {
+                "Occasion": _title("Old"),
+                "Active": _check(False),
+                "Date source": _select(None),
+            },
+        },
+    ],
+    "ppl": [
+        {
+            "id": "p1",
+            "properties": {
+                "Name": _title("Sam"),
+                "Active": _check(True),
+                "Is self": _check(False),
+                "Birthday": _date("1990-07-12"),
+                "Occasions": _rel("o1"),
+                "Sort order": _num(2),
+                "Is group": _check(False),
+                "Members": _rel(),
+                "Askable for wish list": _check(True),
+            },
+        },
+        {
+            "id": "p2",
+            "properties": {
+                "Name": _title("Smiths"),
+                "Active": _check(True),
+                "Is group": _check(True),
+                "Members": _rel("p1"),
+                "Occasions": _rel("o1"),
+                "Sort order": _num(None),
+                "Birthday": _date(None),
+            },
+        },
+        {"id": "p3", "properties": {"Name": _title(""), "Active": _check(True)}},
+    ],
+    "ideas": [
+        {
+            "id": "i1",
+            "created_time": "2026-10-01T12:00:00.000Z",
+            "properties": {
+                "Gift idea": _title("Pan"),
+                "Gifts for": _rel("p1"),
+                "Purchased": _check(True),
+                "Occasion": _rel("o1"),
+                "Year": _num(2026),
+                "Link": {"type": "url", "url": "https://x.test"},
+                "Notes": _text("n"),
+                "Ask from": _rel("p2"),
+            },
+        },
+        {
+            "id": "i2",
+            "properties": {
+                "Gift idea": _title("Book"),
+                "Gifts for": _rel("p1"),
+                "Purchased": _check(False),
+                "Occasion": _rel(),
+                "Year": _num(None),
+                "Link": {"type": "url", "url": None},
+            },
+        },
+    ],
+    "arch": [
+        {
+            "id": "a1",
+            "properties": {
+                "Name": _title("2025 · Sam · Christmas"),
+                "Gifts for": _rel("p1"),
+                "Occasion": _rel("o1"),
+                "Year": _num(2025),
+                "What": _text("Grinder"),
+                "Given on": _date("2025-12-25"),
+                "Purchased": _check(True),
+                "Notes": _text(""),
+            },
+        },
+    ],
+}
+
+
+@pytest.fixture
+def fake(monkeypatch: pytest.MonkeyPatch):
+    client = MagicMock()
+    by_ds = {"occ-ds": "occ", "ppl-ds": "ppl", "idea-ds": "ideas", "arch-ds": "arch"}
+    monkeypatch.setattr(nc, "make_client", lambda _key: client)
+    monkeypatch.setattr(nc, "paginate_data_source", lambda _c, ds: PAGES[by_ds[ds]])
+    settings = Settings(
+        _env_file=None,
+        NOTION_API_KEY="secret_test",
+        NOTION_OCCASIONS_DS_ID="collection://occ-ds",
+        NOTION_PEOPLE_DS_ID="ppl-ds",
+        NOTION_IDEAS_DS_ID="idea-ds",
+        NOTION_ARCHIVED_GIFTS_DS_ID="arch-ds",
+    )
+    return NotionGiftStore(settings), client
+
+
+def test_requires_api_key() -> None:
+    with pytest.raises(RuntimeError, match="NOTION_API_KEY"):
+        NotionGiftStore(Settings(_env_file=None, NOTION_API_KEY=""))
+
+
+def test_old_env_names_still_accepted() -> None:
+    s = Settings(_env_file=None, OCCASIONS_DS_ID="collection://abc")
+    assert s.notion_occasions_ds_id == "abc"
+    assert s.notion_ideas_ds_id  # falls back to the v2 default
+
+
+def test_reads_occasions_and_people(fake) -> None:
+    store, _ = fake
+    assert [o.name for o in store.list_occasions()] == ["Christmas"]
+    assert len(store.list_occasions(active_only=False)) == 2
+    people = store.list_people()
+    assert [p.name for p in people] == ["Sam", "Smiths"]
+    sam, smiths = people
+    assert sam.birthday == date(1990, 7, 12) and sam.occasion_ids == ("o1",)
+    assert sam.sort_order == 2
+    assert smiths.is_group and smiths.member_ids == ("p1",) and smiths.sort_order is None
+
+
+def test_reads_ideas_and_filters(fake) -> None:
+    store, _ = fake
+    pan, book = store.list_ideas()
+    assert (pan.recipient_id, pan.occasion_id, pan.year, pan.link) == (
+        "p1",
+        "o1",
+        2026,
+        "https://x.test",
+    )
+    assert pan.ask_from_person_ids == ("p2",) and pan.added_year == 2026
+    assert book.occasion_id is None and book.year is None and book.link == ""
+    assert [i.title for i in store.list_ideas(occasion_id="o1", year=2026)] == ["Pan"]
+
+
+def test_reads_archived(fake) -> None:
+    store, _ = fake
+    (gift,) = store.list_archived_gifts(recipient_id="p1")
+    assert gift.what == "Grinder" and gift.given_on == date(2025, 12, 25) and gift.purchased
+    assert store.list_archived_gifts(recipient_id="nobody") == []
+
+
+def test_create_idea_sends_v2_properties(fake) -> None:
+    store, client = fake
+    client.pages.create.return_value = PAGES["ideas"][1]
+    store.upsert_idea(Idea("", "Book", "p1", ask_from_person_ids=("p2",)))
+    kwargs = client.pages.create.call_args.kwargs
+    assert kwargs["parent"] == {"type": "data_source_id", "data_source_id": "idea-ds"}
+    props = kwargs["properties"]
+    assert props["Gift idea"]["title"][0]["text"]["content"] == "Book"
+    assert props["Gifts for"] == {"relation": [{"id": "p1"}]}
+    assert props["Occasion"] == {"relation": []}
+    assert props["Year"] == {"number": None}
+    assert props["Link"] == {"url": None}
+    assert props["Ask from"] == {"relation": [{"id": "p2"}]}
+
+
+def test_update_idea_marks_purchased(fake) -> None:
+    store, client = fake
+    client.pages.update.return_value = PAGES["ideas"][0]
+    store.upsert_idea(Idea("i1", "Pan", "p1", True, "o1", 2026))
+    kwargs = client.pages.update.call_args.kwargs
+    assert kwargs["page_id"] == "i1"
+    assert kwargs["properties"]["Purchased"] == {"checkbox": True}
+    assert kwargs["properties"]["Year"] == {"number": 2026.0}
+
+
+def test_archive_and_delete(fake) -> None:
+    store, client = fake
+    gift = ArchivedGift(
+        "", "2026 · Sam · Christmas", "p1", "o1", 2026, date(2026, 12, 25), "Pan", True
+    )
+    store.append_archived_gifts([gift])
+    props = client.pages.create.call_args.kwargs["properties"]
+    assert props["Given on"] == {"date": {"start": "2026-12-25"}}
+    assert props["What"]["rich_text"][0]["text"]["content"] == "Pan"
+    store.delete_ideas(["i1"])
+    client.pages.update.assert_called_with(page_id="i1", in_trash=True)

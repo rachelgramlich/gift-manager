@@ -32,6 +32,9 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "DTZ"]
 
+[tool.ruff.lint.per-file-ignores]
+"src/**/ui/app.py" = ["E402"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

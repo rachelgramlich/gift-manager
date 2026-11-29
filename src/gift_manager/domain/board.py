@@ -1,0 +1,126 @@
+"""Season board rules for the v2 model.
+
+* Ideas belong to a recipient (person or group) and are not tied to an occasion until bought.
+* Marking an idea purchased stamps it with the selected occasion + year.
+* After that occasion's date passes, purchased ideas move to Archived gifts and leave Ideas.
+  Unpurchased ideas stay put and show up again on the next occasion board.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, replace
+from datetime import date
+
+from gift_manager.domain.season import occasion_end_date, season_is_open
+from gift_manager.models import ArchivedGift, Idea, Occasion, Person
+from gift_manager.store.base import GiftStore
+
+
+def recipients_for_occasion(people: list[Person], occasion_id: str) -> list[Person]:
+    """Active people/groups whose Occasions include this one, in Sort order then name."""
+    rows = [p for p in people if p.active and occasion_id in p.occasion_ids]
+    return sorted(rows, key=lambda p: (p.sort_order is None, p.sort_order or 0, p.name.lower()))
+
+
+def board_ideas(ideas: list[Idea], *, occasion_id: str, year: int) -> dict[str, list[Idea]]:
+    """Per recipient: open ideas first (A–Z), then ideas bought for this occasion + year."""
+    grouped: dict[str, list[Idea]] = defaultdict(list)
+    for idea in ideas:
+        if not idea.recipient_id:
+            continue
+        if idea.purchased and (idea.occasion_id != occasion_id or idea.year != year):
+            continue
+        grouped[idea.recipient_id].append(idea)
+    for rows in grouped.values():
+        rows.sort(key=lambda i: (i.purchased, i.title.lower()))
+    return dict(grouped)
+
+
+def set_purchased(idea: Idea, *, purchased: bool, occasion_id: str, year: int) -> Idea:
+    if purchased:
+        return replace(idea, purchased=True, occasion_id=occasion_id, year=year)
+    return replace(idea, purchased=False, occasion_id=None, year=None)
+
+
+def archive_label(*, year: int | None, recipient: Person | None, occasion: Occasion | None) -> str:
+    parts = [str(year) if year else "", recipient.name if recipient else "", ""]
+    parts[2] = occasion.name if occasion else "Archived idea"
+    return " · ".join(p for p in parts if p)
+
+
+def idea_to_archive(
+    idea: Idea,
+    *,
+    recipient: Person | None,
+    occasion: Occasion | None,
+    given_on: date | None,
+) -> ArchivedGift:
+    return ArchivedGift(
+        gift_id="",
+        name=archive_label(year=idea.year, recipient=recipient, occasion=occasion),
+        recipient_id=idea.recipient_id,
+        occasion_id=idea.occasion_id,
+        year=idea.year,
+        given_on=given_on,
+        what=idea.title,
+        purchased=idea.purchased,
+        notes=idea.notes,
+    )
+
+
+@dataclass(frozen=True)
+class CloseResult:
+    archived: list[ArchivedGift]
+    removed_idea_ids: list[str]
+
+
+def plan_season_closes(
+    *, ideas: list[Idea], people: list[Person], occasions: list[Occasion], today: date
+) -> CloseResult:
+    """Purchased ideas whose occasion date has passed → Archived gifts rows."""
+    people_by_id = {p.person_id: p for p in people}
+    occ_by_id = {o.occasion_id: o for o in occasions}
+    archived: list[ArchivedGift] = []
+    removed: list[str] = []
+    for idea in ideas:
+        if not idea.purchased or not idea.occasion_id or idea.year is None:
+            continue
+        occasion = occ_by_id.get(idea.occasion_id)
+        recipient = people_by_id.get(idea.recipient_id)
+        if occasion is None or recipient is None:
+            continue
+        end = occasion_end_date(occasion=occasion, person=recipient, year=idea.year)
+        if season_is_open(end=end, today=today, year=idea.year):
+            continue
+        archived.append(
+            idea_to_archive(idea, recipient=recipient, occasion=occasion, given_on=end or today)
+        )
+        removed.append(idea.idea_id)
+    return CloseResult(archived=archived, removed_idea_ids=removed)
+
+
+def run_season_closes(store: GiftStore, *, today: date) -> int:
+    """Apply plan_season_closes to the store. Returns how many gifts were archived."""
+    plan = plan_season_closes(
+        ideas=store.list_ideas(),
+        people=store.list_people(active_only=False),
+        occasions=store.list_occasions(active_only=False),
+        today=today,
+    )
+    if plan.archived:
+        store.append_archived_gifts(plan.archived)
+        store.delete_ideas(plan.removed_idea_ids)
+    return len(plan.archived)
+
+
+def archive_idea(
+    store: GiftStore, idea: Idea, *, people: list[Person], occasions: list[Occasion]
+) -> None:
+    """Manually retire an idea (e.g. no longer relevant) into Archived gifts."""
+    recipient = next((p for p in people if p.person_id == idea.recipient_id), None)
+    occasion = next((o for o in occasions if o.occasion_id == idea.occasion_id), None)
+    store.append_archived_gifts(
+        [idea_to_archive(idea, recipient=recipient, occasion=occasion, given_on=None)]
+    )
+    store.delete_ideas([idea.idea_id])

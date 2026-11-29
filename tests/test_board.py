@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+from datetime import date
+
+from gift_manager.domain.board import (
+    archive_idea,
+    board_ideas,
+    plan_season_closes,
+    recipients_for_occasion,
+    run_season_closes,
+    set_purchased,
+)
+from gift_manager.models import Idea, Occasion, Person
+from gift_manager.store.memory import MemoryGiftStore, demo_store
+
+XMAS = Occasion("x", "Christmas", "fixed", month=12, day=25)
+BDAY = Occasion("b", "Birthday", "person_birthday")
+SAM = Person("sam", "Sam", date(1990, 7, 12), ("x", "b"), sort_order=2)
+ANN = Person("ann", "Ann", None, ("x",), sort_order=1)
+ZED = Person("zed", "Zed", None, ("x",))
+OFF = Person("off", "Off", None, ("x",), active=False)
+NOX = Person("nox", "Nox", None, ("b",))
+
+
+def test_recipients_filtered_and_sorted() -> None:
+    names = [p.name for p in recipients_for_occasion([ZED, SAM, OFF, ANN, NOX], "x")]
+    assert names == ["Ann", "Sam", "Zed"]
+
+
+def test_board_shows_open_ideas_and_this_seasons_purchases() -> None:
+    ideas = [
+        Idea("1", "Pan", "sam", True, "x", 2026),
+        Idea("2", "Book", "sam"),
+        Idea("3", "Old gift", "sam", True, "x", 2025),
+        Idea("4", "Bday gift", "sam", True, "b", 2026),
+        Idea("5", "Orphan", ""),
+    ]
+    grouped = board_ideas(ideas, occasion_id="x", year=2026)
+    assert [i.title for i in grouped["sam"]] == ["Book", "Pan"]
+    assert "" not in grouped
+
+
+def test_set_purchased_tags_and_clears_occasion() -> None:
+    idea = Idea("1", "Pan", "sam")
+    bought = set_purchased(idea, purchased=True, occasion_id="x", year=2026)
+    assert (bought.purchased, bought.occasion_id, bought.year) == (True, "x", 2026)
+    undone = set_purchased(bought, purchased=False, occasion_id="x", year=2026)
+    assert (undone.purchased, undone.occasion_id, undone.year) == (False, None, None)
+
+
+def test_close_archives_only_past_purchases() -> None:
+    ideas = [
+        Idea("past", "Pan", "sam", True, "x", 2025, notes="n"),
+        Idea("future", "Socks", "sam", True, "x", 2026),
+        Idea("open", "Book", "sam"),
+        Idea("bday", "Hat", "sam", True, "b", 2026),
+    ]
+    plan = plan_season_closes(
+        ideas=ideas, people=[SAM], occasions=[XMAS, BDAY], today=date(2026, 11, 29)
+    )
+    assert sorted(plan.removed_idea_ids) == ["bday", "past"]
+    pan = next(g for g in plan.archived if g.what == "Pan")
+    assert pan.given_on == date(2025, 12, 25)
+    assert pan.purchased and pan.notes == "n"
+    assert pan.name == "2025 · Sam · Christmas"
+
+
+def test_undated_group_purchase_closes_after_year_end() -> None:
+    group = Person("g", "Smiths", None, ("b",), is_group=True)
+    idea = Idea("1", "Game", "g", True, "b", 2025)
+    plan = plan_season_closes(
+        ideas=[idea], people=[group], occasions=[BDAY], today=date(2026, 1, 2)
+    )
+    assert plan.removed_idea_ids == ["1"]
+    assert plan.archived[0].given_on == date(2026, 1, 2)
+
+
+def test_run_season_closes_moves_rows_in_store() -> None:
+    store = MemoryGiftStore(
+        occasions=[XMAS],
+        people=[SAM],
+        ideas=[Idea("a", "Pan", "sam", True, "x", 2025), Idea("b", "Book", "sam")],
+    )
+    assert run_season_closes(store, today=date(2026, 1, 1)) == 1
+    assert [i.idea_id for i in store.list_ideas()] == ["b"]
+    assert [g.what for g in store.list_archived_gifts()] == ["Pan"]
+    assert run_season_closes(store, today=date(2026, 1, 1)) == 0
+
+
+def test_manual_archive_keeps_unpurchased_flag() -> None:
+    store = MemoryGiftStore(occasions=[XMAS], people=[SAM], ideas=[Idea("a", "Meh", "sam")])
+    archive_idea(store, store.list_ideas()[0], people=[SAM], occasions=[XMAS])
+    assert store.list_ideas() == []
+    gift = store.list_archived_gifts(recipient_id="sam")[0]
+    assert not gift.purchased and gift.what == "Meh" and gift.given_on is None
+
+
+def test_demo_store_has_open_christmas_board() -> None:
+    today = date(2026, 11, 29)
+    store = demo_store(today)
+    assert run_season_closes(store, today=today) == 0
+    xmas = next(o for o in store.list_occasions() if o.name == "Christmas")
+    recipients = recipients_for_occasion(store.list_people(), xmas.occasion_id)
+    assert recipients[0].is_self and any(r.is_group for r in recipients)

@@ -1,30 +1,32 @@
-# gift-list-hub
+# gift-manager
 
-**Gift List Wizard** — gift ideas per occasion and person, plus a **Gifts Given** history log. Notion is the source of truth (same pattern as [home-maintenance-hub](https://github.com/rachelgramlich/home-maintenance-hub)).
+**Gift Manager**: gift ideas per person (and group), checked off per occasion, with a history of
+what you gave. Notion is the source of truth; the UI is Streamlit (same pattern as
+[maintenance-manager](https://github.com/rachelgramlich/maintenance-manager)).
 
-Repository: https://github.com/rachelgramlich/gift-list-hub
-
-**New here?** Follow [docs/SETUP_WIZARD.md](docs/SETUP_WIZARD.md) (phases 0–7). **UI:** approve mockups in [docs/images/](docs/images/) per [UI_APPROVAL_WORKFLOW.md](docs/UI_APPROVAL_WORKFLOW.md), then agents iterate until the app matches.
+Repository: https://github.com/rachelgramlich/gift-manager
 
 ## Quick start
 
 ```bash
-just setup
-just init-local-data
-just ui
+just setup     # install deps (uv)
+just demo      # try it on sample data, no Notion needed → http://127.0.0.1:8766
+just wizard    # one-time: paste your Notion integration secret, writes .streamlit/secrets.toml
+just ui        # the real app on your Notion data → http://127.0.0.1:8766
+just check     # lint + tests
 ```
 
-Open http://127.0.0.1:8766 — local JSON under `.local/gift_list_hub/data.json`.
+## How it works
 
-## Notion
+- **People** (solo or groups) list the **Occasions** they celebrate. The board for an occasion
+  shows everyone who has it, in **Sort order**.
+- **Ideas** belong to a person and aren't tied to an occasion until you buy them. Ticking
+  *purchased* stamps the idea with the selected occasion and year.
+- After that occasion's date (Christmas = Dec 25; Birthday = that person's birthday), purchased
+  ideas move to **Archived gifts** (your gift history). Unbought ideas stay for next time.
+- You can archive an idea by hand when it's no longer relevant.
 
-Gift Hub page and `[GLH]` databases are in your workspace. See [docs/NOTION_SETUP.md](docs/NOTION_SETUP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-Connect your Notion integration to the hub page, copy IDs into `.env`, set `STORE=notion` (Notion client landing in v1.1).
-
-## Behavior
-
-- **Occasions** are general types (Birthday, Christmas); **Year** scopes the active list.
-- **Person Occasions** maps who gets which occasion types.
-- **Current Items** stay visible (purchased or not) until the occasion end date passes.
-- After that, **purchased** items copy into **Gifts Given** and all season rows archive.
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Notion IDs:
+[docs/NOTION_SETUP.md](docs/NOTION_SETUP.md) · Setup & deploy:
+[docs/SETUP_WIZARD.md](docs/SETUP_WIZARD.md) · UI approvals:
+[docs/UI_APPROVAL_WORKFLOW.md](docs/UI_APPROVAL_WORKFLOW.md)

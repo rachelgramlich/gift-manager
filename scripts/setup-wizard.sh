@@ -41,9 +41,13 @@ pause() {
 open_url() {
   local url="$1"
   printf '  %s↗ %s%s\n' "$GREEN" "$url" "$RESET"
-  { command -v open >/dev/null 2>&1 && open "$url"
-    || command -v xdg-open >/dev/null 2>&1 && xdg-open "$url"
-    || true; } 2>/dev/null || note "Open this URL in your browser: $url"
+  if command -v open >/dev/null 2>&1; then
+    open "$url" 2>/dev/null || note "Open this URL in your browser: $url"
+  elif command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$url" 2>/dev/null || note "Open this URL in your browser: $url"
+  else
+    note "Open this URL in your browser: $url"
+  fi
 }
 
 ask_secret() {
@@ -68,7 +72,7 @@ finish() {
   say "Next:"
   step "just ui"
   say "Open http://127.0.0.1:8766"
-  note "Cloud + Google login: docs/operations/household-deploy.md"
+  note "Cloud + Google login: docs/SETUP_WIZARD.md (Streamlit Cloud section)"
   printf '\n'
 }
 
@@ -84,13 +88,6 @@ TIMEZONE = "America/New_York"
 REQUIRE_AUTH = false
 AUTH_EMAIL_ALLOWLIST = ""
 
-[auth]
-redirect_uri = "http://localhost:8766/oauth2callback"
-client_id = ""
-client_secret = ""
-cookie_secret = ""
-server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
-
 NOTION_API_KEY = "$api_key"
 NOTION_OCCASIONS_DS_ID = "425eab9e-0539-8172-8236-000b1275bcb2"
 NOTION_PEOPLE_DS_ID = "425eab9e-0539-8101-a2d1-000ba3fb9052"
@@ -99,18 +96,26 @@ NOTION_ARCHIVED_GIFTS_DS_ID = "425eab9e-0539-81c9-a510-000b99feab4f"
 
 GITHUB_FEEDBACK_REPOSITORY = "rachelgramlich/gift-manager"
 GITHUB_FEEDBACK_TOKEN = ""
+
+# Tables go last: in TOML every key after a [table] header belongs to that table.
+[auth]
+redirect_uri = "http://localhost:8766/oauth2callback"
+client_id = ""
+client_secret = ""
+cookie_secret = ""
+server_metadata_url = "https://accounts.google.com/.well-known/openid-configuration"
 EOF
   chmod 600 "$SECRETS_FILE" 2>/dev/null || true
   printf '  %s✓ wrote%s %s\n' "$GREEN" "$RESET" "$SECRETS_FILE"
 }
 
 test_notion() {
-  if ! command -v python3 >/dev/null 2>&1; then
-    note "Skip test: no python3"
+  if ! command -v uv >/dev/null 2>&1; then
+    note "Skip test: uv not installed (brew install uv)"
     return 0
   fi
   say "Testing Notion connection…"
-  if PYTHONPATH="$ROOT/src" python3 -c "
+  if uv run python -c "
 from gift_manager.config import get_settings
 from gift_manager.store.factory import get_store
 get_settings().require_notion()

@@ -23,6 +23,10 @@ check: lint test
 ui *ARGS:
     uv run streamlit run src/gift_manager/ui/app.py --server.port 8766 {{ARGS}}
 
+# Run the UI on built-in sample data (no Notion needed, nothing saved)
+demo *ARGS:
+    GIFT_MANAGER_DEMO=1 uv run streamlit run src/gift_manager/ui/app.py --server.port 8766 {{ARGS}}
+
 wizard:
     #!/usr/bin/env bash
     set -euo pipefail
