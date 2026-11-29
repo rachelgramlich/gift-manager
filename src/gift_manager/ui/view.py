@@ -182,8 +182,24 @@ def idea_subline(idea: Idea, people_by_id: dict[str, Person]) -> str:
     parts = []
     if idea.purchased:
         parts.append("Bought")
+    if idea.priority == "High":
+        parts.append(":orange-badge[High priority]")
+    elif idea.priority == "Medium":
+        parts.append(":blue-badge[Medium priority]")
     if idea.link:
         parts.append(f"[link ↗]({idea.link})")
+    if idea.size:
+        parts.append(f"size {idea.size}")
+    if idea.color:
+        parts.append(idea.color)
+    if idea.quantity and idea.quantity > 1:
+        parts.append(f"×{idea.quantity}")
+    if idea.price is not None:
+        parts.append(
+            f"${idea.price:,.0f}" if float(idea.price).is_integer() else f"${idea.price:,.2f}"
+        )
+    if idea.recurring:
+        parts.append("every year")
     if idea.ask_from_person_ids:
         names = ", ".join(
             people_by_id[p].name for p in idea.ask_from_person_ids if p in people_by_id

@@ -21,6 +21,22 @@ class NotionGiftStore(GiftStore):
         settings.require_notion()
         self._s = settings
         self._client = nc.make_client(settings.notion_api_key)
+        self._columns: dict[str, set[str] | None] = {}
+
+    def _existing(self, data_source_id: str, props: dict) -> dict:
+        """Drop properties the database doesn't have yet (Notion rejects unknown columns).
+
+        Lets the app write new detail columns as soon as they're added in Notion, without
+        breaking against an older schema.
+        """
+        if data_source_id not in self._columns:
+            try:
+                ds = self._client.request(path=f"data_sources/{data_source_id}", method="GET")
+                self._columns[data_source_id] = set((ds.get("properties") or {}).keys())
+            except Exception:  # noqa: BLE001 - fall back to sending everything
+                self._columns[data_source_id] = None
+        cols = self._columns[data_source_id]
+        return props if cols is None else {k: v for k, v in props.items() if k in cols}
 
     def _pages(self, data_source_id: str) -> list[dict]:
         return nc.paginate_data_source(self._client, data_source_id)
@@ -51,7 +67,7 @@ class NotionGiftStore(GiftStore):
         return rows
 
     def upsert_idea(self, idea: Idea) -> Idea:
-        props = idea_to_properties(idea)
+        props = self._existing(self._s.notion_ideas_ds_id, idea_to_properties(idea))
         if idea.idea_id:
             page = self._client.pages.update(page_id=idea.idea_id, properties=props)
         else:
@@ -64,7 +80,9 @@ class NotionGiftStore(GiftStore):
         for row in rows:
             self._client.pages.create(
                 parent=self._parent(self._s.notion_archived_gifts_ds_id),
-                properties=archived_gift_to_properties(row),
+                properties=self._existing(
+                    self._s.notion_archived_gifts_ds_id, archived_gift_to_properties(row)
+                ),
             )
 
     def save_ideas(self, ideas: list[Idea]) -> None:

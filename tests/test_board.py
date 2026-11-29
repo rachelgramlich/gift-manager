@@ -114,3 +114,66 @@ def test_demo_store_has_open_christmas_board() -> None:
     xmas = next(o for o in store.list_occasions() if o.name == "Christmas")
     recipients = recipients_for_occasion(store.list_people(), xmas)
     assert recipients[0].is_self and any(r.is_group for r in recipients)
+
+
+def test_tagged_open_ideas_only_show_on_their_occasion_and_priority_sorts_first() -> None:
+    ideas = [
+        Idea("1", "Zebra mug", "sam"),
+        Idea("2", "Xmas only", "sam", occasion_id="x"),
+        Idea("3", "Bday only", "sam", occasion_id="b"),
+        Idea("4", "Big one", "sam", priority="High"),
+        Idea("5", "Next year", "sam", occasion_id="x", year=2027),
+    ]
+    xmas = [i.title for i in board_ideas(ideas, occasion_id="x", year=2026)["sam"]]
+    assert xmas == ["Big one", "Xmas only", "Zebra mug"]
+    bday = [i.title for i in board_ideas(ideas, occasion_id="b", year=2026)["sam"]]
+    assert bday == ["Big one", "Bday only", "Zebra mug"]
+
+
+def test_archive_copies_every_detail_field() -> None:
+    idea = Idea(
+        "a",
+        "Boots",
+        "sam",
+        True,
+        "x",
+        2025,
+        link="https://l",
+        alt_link="https://a",
+        size="9",
+        color="Red",
+        quantity=2,
+        price=50.0,
+        priority="High",
+        with_person_ids=("ann",),
+        ask_from_person_ids=("zed",),
+        notes="n",
+    )
+    (gift,) = plan_season_closes(
+        ideas=[idea], people=[SAM], occasions=[XMAS], today=date(2026, 1, 1)
+    ).archived
+    assert (gift.link, gift.alt_link, gift.size, gift.color) == (
+        "https://l",
+        "https://a",
+        "9",
+        "Red",
+    )
+    assert (gift.quantity, gift.price, gift.priority) == (2, 50.0, "High")
+    assert gift.with_person_ids == ("ann",) and gift.ask_from_person_ids == ("zed",)
+
+
+def test_recurring_idea_is_archived_and_renewed() -> None:
+    store = MemoryGiftStore(
+        occasions=[XMAS],
+        people=[SAM],
+        ideas=[Idea("r", "Photo prints", "sam", True, "x", 2025, recurring=True)],
+    )
+    assert run_season_closes(store, today=date(2026, 1, 1)) == 1
+    (renewed,) = store.list_ideas()
+    assert (renewed.idea_id, renewed.purchased, renewed.occasion_id, renewed.year) == (
+        "r",
+        False,
+        "x",
+        None,
+    )
+    assert [g.what for g in store.list_archived_gifts()] == ["Photo prints"]

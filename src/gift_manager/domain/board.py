@@ -9,11 +9,11 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from gift_manager.domain.season import occasion_end_date, season_is_open
-from gift_manager.models import ArchivedGift, Idea, Occasion, Person
+from gift_manager.models import DETAIL_FIELDS, ArchivedGift, Idea, Occasion, Person
 from gift_manager.store.base import GiftStore
 
 
@@ -41,23 +41,33 @@ def recipients_for_occasion(people: list[Person], occasion: Occasion) -> list[Pe
 
 
 def board_ideas(ideas: list[Idea], *, occasion_id: str, year: int) -> dict[str, list[Idea]]:
-    """Per recipient: open ideas first (A–Z), then ideas bought for this occasion + year."""
+    """Per recipient: open ideas first, then ideas bought for this occasion + year.
+
+    An open idea pre-tagged for a specific occasion (or occasion + year) only shows on that
+    board; untagged open ideas show everywhere. Within open ideas: High, Medium, then the rest.
+    """
+    rank = {"High": 0, "Medium": 1}
     grouped: dict[str, list[Idea]] = defaultdict(list)
     for idea in ideas:
         if not idea.recipient_id:
             continue
-        if idea.purchased and (idea.occasion_id != occasion_id or idea.year != year):
+        if idea.occasion_id and idea.occasion_id != occasion_id:
+            continue
+        if idea.year is not None and idea.year != year:
             continue
         grouped[idea.recipient_id].append(idea)
     for rows in grouped.values():
-        rows.sort(key=lambda i: (i.purchased, i.title.lower()))
+        rows.sort(key=lambda i: (i.purchased, rank.get(i.priority, 2), i.title.lower()))
     return dict(grouped)
 
 
 def set_purchased(idea: Idea, *, purchased: bool, occasion_id: str, year: int) -> Idea:
     if purchased:
         return replace(idea, purchased=True, occasion_id=occasion_id, year=year)
-    return replace(idea, purchased=False, occasion_id=None, year=None)
+    # Undo: drop the stamp. Recurring ideas keep their occasion (they're tagged on purpose).
+    return replace(
+        idea, purchased=False, year=None, occasion_id=idea.occasion_id if idea.recurring else None
+    )
 
 
 def archive_label(*, year: int | None, recipient: Person | None, occasion: Occasion | None) -> str:
@@ -83,6 +93,7 @@ def idea_to_archive(
         what=idea.title,
         purchased=idea.purchased,
         notes=idea.notes,
+        **{f: getattr(idea, f) for f in DETAIL_FIELDS},
     )
 
 
@@ -90,6 +101,7 @@ def idea_to_archive(
 class CloseResult:
     archived: list[ArchivedGift]
     removed_idea_ids: list[str]
+    renewed: list[Idea] = field(default_factory=list)  # recurring ideas reset for next time
 
 
 def plan_season_closes(
@@ -100,6 +112,7 @@ def plan_season_closes(
     occ_by_id = {o.occasion_id: o for o in occasions}
     archived: list[ArchivedGift] = []
     removed: list[str] = []
+    renewed: list[Idea] = []
     for idea in ideas:
         if not idea.purchased or not idea.occasion_id or idea.year is None:
             continue
@@ -113,8 +126,12 @@ def plan_season_closes(
         archived.append(
             idea_to_archive(idea, recipient=recipient, occasion=occasion, given_on=end or today)
         )
-        removed.append(idea.idea_id)
-    return CloseResult(archived=archived, removed_idea_ids=removed)
+        if idea.recurring:
+            # Same idea comes back next time for this occasion, unbought.
+            renewed.append(replace(idea, purchased=False, year=None))
+        else:
+            removed.append(idea.idea_id)
+    return CloseResult(archived=archived, removed_idea_ids=removed, renewed=renewed)
 
 
 def run_season_closes(store: GiftStore, *, today: date) -> int:
@@ -127,7 +144,10 @@ def run_season_closes(store: GiftStore, *, today: date) -> int:
     )
     if plan.archived:
         store.append_archived_gifts(plan.archived)
-        store.delete_ideas(plan.removed_idea_ids)
+        if plan.removed_idea_ids:
+            store.delete_ideas(plan.removed_idea_ids)
+        if plan.renewed:
+            store.save_ideas(plan.renewed)
     return len(plan.archived)
 
 
