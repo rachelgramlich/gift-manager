@@ -28,6 +28,7 @@ CSS = """
   .gm-tag.orange { background: #fbe4da; color: #b4532a; }
   .gm-tag.gray { background: #eef2fa; color: #5d6e93; }
   .gm-meta { color: #5d6e93; font-size: 13px; margin: 0 0 4px 44px; }
+  .gm-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gm-stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 18px; }
   .gm-stat { background: #fff; border: 1px solid #bccdee; border-radius: 12px;
     padding: 10px 16px; min-width: 130px; flex: 1 1 130px; max-width: 170px; }
@@ -48,6 +49,14 @@ CSS = """
   [class*="st-key-card-"] [data-testid="stExpander"] summary {
     padding: 0 0 2px; font-size: 13px; color: #5d6e93;
   }
+  .gm-peek { color: #5d6e93; font-size: 13px; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; margin: 2px 0 2px; }
+  [class*="st-key-toggle-"] button { background: #e1e9fb; border-color: #e1e9fb; color: #3461c1;
+    font-weight: 600; justify-content: flex-start; }
+  [class*="st-key-toggle-"] button p { font-weight: 600; }
+  [class*="st-key-meta-"] .gm-meta { margin-top: 0; margin-bottom: 0; }
+  [class*="st-key-meta-"] { margin-top: -0.7rem; }
+  [class*="st-key-meta-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
   .gm-done-h { margin: 22px 0 4px; font-size: 13px; text-transform: uppercase;
     letter-spacing: .05em; color: #3b4f80; font-weight: 700; }
   [class*="st-key-donerow-"] { background: #ffffff; border-radius: 12px; }
@@ -210,3 +219,25 @@ def idea_subline(idea: Idea, people_by_id: dict[str, Person]) -> str:
     if idea.notes:
         parts.append(idea.notes)
     return " · ".join(parts)
+
+
+def idea_peek(ideas: list[Idea], limit: int = 3) -> str:
+    """One-line preview of open ideas for a collapsed card."""
+    open_titles = [i.title for i in ideas if not i.purchased]
+    if not ideas:
+        return "No ideas yet."
+    if not open_titles:
+        return "Everything here is bought."
+    more = " · …" if len(open_titles) > limit else ""
+    return " · ".join(open_titles[:limit]) + more
+
+
+def toggle_label(n_open: int, n_bought: int, is_open: bool) -> str:
+    """Matches the card's "N bought · M ideas" counts, e.g. "Show 12 ideas + 4 bought ▾"."""
+    if n_open == 0 and n_bought == 0:
+        return "Hide ▴" if is_open else "Add ideas ▾"
+    parts = [plural(n_open, "idea")] if n_open else []
+    if n_bought:
+        parts.append(f"{n_bought} bought")
+    verb, arrow = ("Hide", "▴") if is_open else ("Show", "▾")
+    return f"{verb} {' + '.join(parts)} {arrow}"

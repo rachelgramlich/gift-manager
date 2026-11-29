@@ -40,10 +40,12 @@ from gift_manager.ui.view import (
     card_header_html,
     card_meta,
     header_countdown,
+    idea_peek,
     idea_subline,
     plural,
     stats_html,
     status_tag,
+    toggle_label,
 )
 
 NOTION_HUB_URL = "https://app.notion.com/p/425eab9e05398143a195c4548b6b5aaa"
@@ -301,32 +303,68 @@ def _add_idea_form(store: GiftStore, recipient: Person, ctx: dict) -> None:
             st.rerun()
 
 
+def _is_open(person_id: str) -> bool:
+    return person_id in st.session_state.setdefault("open_cards", set())
+
+
+def _set_open(person_id: str, is_open: bool) -> None:
+    cards: set[str] = st.session_state.setdefault("open_cards", set())
+    if is_open:
+        cards.add(person_id)
+    else:
+        cards.discard(person_id)
+
+
 def _recipient_card(recipient: Person, ideas: list[Idea], **ctx) -> None:
     occasion: Occasion = ctx["occasion"]
     year: int = ctx["year"]
     people_by_id: dict[str, Person] = ctx["people_by_id"]
     store: GiftStore = ctx["store"]
+    pid = recipient.person_id
     end = occasion_end_date(occasion=occasion, person=recipient, year=year)
     tag = status_tag(recipient, ideas, end=end, today=ctx["today"], year=year)
-    with st.container(border=True, key=f"card-{recipient.person_id}"):
-        with st.container(horizontal=True, wrap=False, vertical_alignment="center"):
-            st.markdown(card_header_html(recipient, tag), unsafe_allow_html=True, width="stretch")
+    with st.container(border=True, key=f"card-{pid}"):
+        # Line 1: avatar, name, status tag. Line 2: counts + Done (so they never collide).
+        st.markdown(card_header_html(recipient, tag), unsafe_allow_html=True)
+        meta = card_meta(recipient, ideas, occasion=occasion, year=year, people_by_id=people_by_id)
+        with st.container(
+            horizontal=True, wrap=False, vertical_alignment="center", key=f"meta-{pid}"
+        ):
+            st.markdown(
+                f'<div class="gm-meta">{html.escape(meta)}</div>',
+                unsafe_allow_html=True,
+                width="stretch",
+            )
             if not recipient.is_self and st.checkbox(
                 "Done",
                 value=False,
-                key=f"done-{recipient.person_id}-{occasion.occasion_id}-{year}",
+                key=f"done-{pid}-{occasion.occasion_id}-{year}",
                 width="content",
             ):
                 set_done(store, recipient, occasion, year, True)
                 st.rerun()
-        meta = card_meta(recipient, ideas, occasion=occasion, year=year, people_by_id=people_by_id)
-        st.markdown(f'<div class="gm-meta">{html.escape(meta)}</div>', unsafe_allow_html=True)
-        if ideas:
-            st.progress(sum(i.purchased for i in ideas) / len(ideas))
-        else:
-            st.markdown(":gray[_No ideas yet._]")
-        for idea in ideas:
-            _idea_row(idea, store=store, ctx=ctx)
+        st.progress(sum(i.purchased for i in ideas) / len(ideas) if ideas else 0.0)
+
+        is_open = _is_open(pid)
+        if not is_open:
+            st.markdown(
+                f'<div class="gm-peek">{html.escape(idea_peek(ideas))}</div>',
+                unsafe_allow_html=True,
+            )
+        n_bought = sum(i.purchased for i in ideas)
+        label = toggle_label(len(ideas) - n_bought, n_bought, is_open)
+        if st.button(label, key=f"toggle-{pid}", width="stretch"):
+            _set_open(pid, not is_open)
+            st.rerun()
+        if not is_open:
+            return
+        # Long lists scroll inside the card; the add box stays below the list.
+        rows = st.container(height=360, border=False) if len(ideas) > 6 else st.container()
+        with rows:
+            if not ideas:
+                st.markdown(":gray[_No ideas yet._]")
+            for idea in ideas:
+                _idea_row(idea, store=store, ctx=ctx)
         _add_idea_form(store, recipient, ctx)
 
 
@@ -457,6 +495,14 @@ def board_page() -> None:
         "askable": [p for p in people if p.askable_for_wish_list],
         "occ_names": {o.occasion_id: o.name for o in occasions},
     }
+    with st.container(horizontal=True, key="cardtools"):
+        if st.button("Expand all", width="content"):
+            st.session_state["open_cards"] = {r.person_id for r in active}
+            st.rerun()
+        if st.button("Collapse all", width="content"):
+            st.session_state["open_cards"] = set()
+            st.session_state.pop("editing", None)
+            st.rerun()
     # One st.columns row per pair, so phones (where columns stack) keep the same order.
     for start in range(0, len(active), 2):
         cols = st.columns(2, gap="medium")

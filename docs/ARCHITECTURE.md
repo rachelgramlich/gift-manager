@@ -130,7 +130,9 @@ flowchart LR
 | **Parity** | Compare app vs approved PNG | Fix deltas until match | Owner: **implementation matches** |
 
 **Approved mockups (canonical):** [ui-mockup-v3-season-board-approved.png](./images/ui-mockup-v3-season-board-approved.png)
-(Done checkbox, inline ✎ edit, "＋ More details"; approved 2026-11-29) on top of
+(Done checkbox, inline ✎ edit, "＋ More details"; approved 2026-11-29) and
+[ui-mockup-v5-collapsible-cards-approved.png](./images/ui-mockup-v5-collapsible-cards-approved.png)
+(cards collapsed by default, Show/Hide, Expand/Collapse all, two-line header; approved 2026-11-29), on top of
 [ui-mockup-v2-season-board-approved.png](./images/ui-mockup-v2-season-board-approved.png)
 (source `images/mockup-src/season-board-v2.html`). Layout approved 2026-11-29; palette
 "A2 medium cornflower" chosen the same day. Owner requirement: the left nav must collapse
@@ -176,4 +178,5 @@ See [FEATURES.md](./FEATURES.md). Implementation sign-off uses [UI_ACCEPTANCE.md
 | 2026-11-27 | Mockup-gated UI workflow; v1 UI candidates in `docs/images/` (**pending approval**) |
 | 2026-11-29 | v2 schema (People.Occasions, groups, Ideas, Archived gifts); `gift_manager` package with Notion store; v2 season board mockup candidate |
 | 2026-11-29 | Owner approved v2 season board layout; palette A2 medium cornflower (green rejected); collapsible nav required |
+| 2026-11-29 | v5 collapsible cards approved ("I love this!") and built |
 | 2026-11-29 | Schema trimmed by owner (no size/price/priority etc.); People.Done for added; v3 board approved (Done, inline edit, More details; no drawer) |

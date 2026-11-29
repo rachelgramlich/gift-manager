@@ -14,6 +14,9 @@ Use after a UI change. Compare **approved** file in `docs/images/` (see [ARCHITE
 - [x] Add idea per recipient, with "＋ More details" (Link, Ask from, Occasion, Notes)
 - [x] ✎ inline edit per idea: Gift idea, Link, Ask from, Occasion, Notes; Save / Cancel / Archive
 - [x] Done checkbox per person (not on your own list); Done section at the bottom with Undo
+- [x] Card header on two lines (name + tag; counts + Done) so nothing overlaps
+- [x] Cards collapsed by default with a one-line peek; "Show/Hide N ideas"; Expand all / Collapse all
+- [x] Open card: lists over 6 ideas scroll inside the card; add box below the list
 - [x] Year defaults to the next time the occasion comes around
 - [x] Gift history: recipient filter, newest first
 
