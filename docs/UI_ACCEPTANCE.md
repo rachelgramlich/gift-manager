@@ -4,13 +4,15 @@ Use after a UI change. Compare **approved** file in `docs/images/` (see [ARCHITE
 
 ## Season board
 
-- [ ] Sidebar: Occasion select, Year control, Close past seasons, timezone caption
-- [ ] Page title reflects occasion + year, with countdown
-- [ ] One card per recipient on this occasion, in Sort order; groups show members
-- [ ] Card shows name, countdown/past badge, bought vs open count
-- [ ] Each idea row: purchased control, title, optional link, ask-from hint, notes, archive
-- [ ] Add idea per recipient (optional link + who to ask)
-- [ ] Gift history: recipient filter, newest first
+- [x] Sidebar: brand, page links, Occasion pills, Year stepper, Close past seasons, Notion link, today caption
+- [x] Sidebar collapses (built-in toggle); starts collapsed on phones
+- [x] Page title reflects occasion + year, with countdown pill
+- [x] Stats row: recipients, people covered, gifts bought, ideas still open
+- [x] One card per recipient: holidays in Sort order, birthdays by date; groups show members
+- [x] Card: avatar, name, status tag (Your list / Covered / Needs a gift / Past), meta line, progress bar
+- [x] Each idea row: purchased control, title, optional link, ask-from chip, notes, archive (one line on phones)
+- [x] Add idea per recipient, with "+ link · ask someone"
+- [x] Gift history: recipient filter, newest first
 
 ## Setup
 
@@ -20,13 +22,17 @@ Use after a UI change. Compare **approved** file in `docs/images/` (see [ARCHITE
 
 ## Global
 
-- [ ] Palette and density reasonably match approved mockup (note intentional diffs in PR)
-- [ ] Desktop wide layout usable; no broken widgets on sample data (`just demo`)
+- [x] Palette (cornflower A2) and density match approved mockup (see intentional diffs below)
+- [x] Desktop wide layout and 375px phone layout usable on sample data (`just demo`)
+
+**Intentional diffs from the mockup (2026-11-29):** Streamlit's own checkbox, input and
+expander styling; the archive control is an icon button; "people covered" counts recipients
+other than yourself (mockup sample showed 2 / 5).
 
 ## Sign-off (owner)
 
 | Field | Value |
 |-------|--------|
-| Approved mockup file(s) | |
-| Compared on (date) | |
+| Approved mockup file(s) | `ui-mockup-v2-season-board-approved.png` |
+| Compared on (date) | 2026-11-29 (agent self-check; owner sign-off pending) |
 | **Implementation matches** | Yes / No — notes: |

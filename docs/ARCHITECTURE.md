@@ -124,18 +124,21 @@ flowchart LR
 | **Build** | Spot-check PRs / screenshots | Code + `just check` | UI_ACCEPTANCE self-check green |
 | **Parity** | Compare app vs approved PNG | Fix deltas until match | Owner: **implementation matches** |
 
-**Approved mockup (canonical):** v2 season board **layout** approved by owner 2026-11-29
-("I approve that design!"), with one change requested: a **green** color scheme. The approved
-PNG will be the green re-render once the palette is picked.
+**Approved mockup (canonical):** [ui-mockup-v2-season-board-approved.png](./images/ui-mockup-v2-season-board-approved.png)
+(source `images/mockup-src/season-board-v2.html`). Layout approved 2026-11-29; palette
+"A2 medium cornflower" chosen the same day. Owner requirement: the left nav must collapse
+(especially on mobile).
 
-**In review:**
+| Token | Hex | Use |
+|-------|-----|-----|
+| Background | `#b8cdf4` | page background (pastel cornflower) |
+| Sidebar | `#e8effc` | left nav |
+| Cards / inputs | `#ffffff` | recipient cards, stat tiles, inputs |
+| Primary | `#3461c1` | buttons, checkboxes, progress, links, selected pill |
+| Soft primary | `#e1e9fb` | tags, chips, avatars |
+| Text | `#1e2f55` | body text; muted `#5d6e93` |
+| Attention | `#b4532a` on `#fbe4da` | "Needs a gift" tag only |
 
-| Screen | Candidate file |
-|--------|----------------|
-| Season board (v2) | [ui-mockup-v2-season-board-candidate.png](./images/ui-mockup-v2-season-board-candidate.png) (source: `images/mockup-src/season-board-v2.html`): layout approved, palette → green pending |
-
-The v1 candidates referenced earlier were never committed. After approval, copy to
-`ui-mockup-v2-season-board-approved.png` and record the date below.
 
 Agents must read [AGENTS.md](../AGENTS.md) before UI work.
 
@@ -151,7 +154,7 @@ See [FEATURES.md](./FEATURES.md). Implementation sign-off uses [UI_ACCEPTANCE.md
 
 **v1 screens:**
 
-1. **Season board** — sidebar season controls + per-recipient cards + gift history (mockup in review).
+1. **Season board** — sidebar season controls + per-recipient cards + gift history (approved mockup).
 2. **Setup** — connection status and links (functional; no mockup planned unless you want one).
 
 **Current implementation** is a functional v2 prototype; **visual parity** with approved mockups is tracked explicitly and is not considered complete until §6 Loop 2 passes.
@@ -165,4 +168,4 @@ See [FEATURES.md](./FEATURES.md). Implementation sign-off uses [UI_ACCEPTANCE.md
 | 2026-11-27 | Initial architecture + Notion schema |
 | 2026-11-27 | Mockup-gated UI workflow; v1 UI candidates in `docs/images/` (**pending approval**) |
 | 2026-11-29 | v2 schema (People.Occasions, groups, Ideas, Archived gifts); `gift_manager` package with Notion store; v2 season board mockup candidate |
-| 2026-11-29 | Owner approved v2 season board layout; requested green palette (options in review) |
+| 2026-11-29 | Owner approved v2 season board layout; palette A2 medium cornflower (green rejected); collapsible nav required |

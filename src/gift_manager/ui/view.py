@@ -1,0 +1,195 @@
+"""Presentation helpers for the season board (pure functions, unit-tested)."""
+
+from __future__ import annotations
+
+import html
+from dataclasses import dataclass
+from datetime import date
+
+from gift_manager.domain.season import occasion_end_date, season_is_open
+from gift_manager.models import Idea, Occasion, Person
+
+# Matches .streamlit/config.toml and the approved mockup.
+CSS = """
+<style>
+  [class*="st-key-card-"], [class*="st-key-stats"] .gm-stat {
+    background: #ffffff; border-radius: 14px;
+  }
+  [class*="st-key-card-"] { box-shadow: 0 1px 3px rgba(30, 50, 100, .07); }
+  .gm-head { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; }
+  .gm-avatar { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid;
+    place-items: center; background: #e1e9fb; color: #3461c1; font-weight: 700; font-size: 14px; }
+  .gm-name { font-size: 18px; font-weight: 700; flex: 1; color: #1e2f55; }
+  .gm-tag { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    white-space: nowrap; }
+  .gm-tag.blue { background: #e1e9fb; color: #3461c1; }
+  .gm-tag.orange { background: #fbe4da; color: #b4532a; }
+  .gm-tag.gray { background: #eef2fa; color: #5d6e93; }
+  .gm-meta { color: #5d6e93; font-size: 13px; margin: 0 0 4px 44px; }
+  .gm-stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 18px; }
+  .gm-stat { background: #fff; border: 1px solid #bccdee; border-radius: 12px;
+    padding: 10px 16px; min-width: 130px; flex: 1 1 130px; max-width: 170px; }
+  .gm-stat b { display: block; font-size: 24px; color: #1e2f55; line-height: 1.2; }
+  .gm-stat span { color: #5d6e93; font-size: 12px; }
+  .gm-count { display: inline-block; background: #3461c1; color: #fff; font-weight: 700;
+    padding: 8px 14px; border-radius: 10px; font-size: 15px; }
+  .gm-brand { font-size: 20px; font-weight: 700; color: #1e2f55; }
+  .gm-brand-sub { color: #5d6e93; font-size: 13px; margin-bottom: 8px; }
+  .st-key-occasion button[aria-checked="true"] {
+    background: #3461c1 !important; border-color: #3461c1 !important; color: #fff !important;
+  }
+  .st-key-occasion button[aria-checked="true"] p { color: #fff !important; font-weight: 600; }
+  [data-testid="stProgressBarTrack"] { background: #e1e9fb; }
+  [class*="st-key-card-"] [data-testid="stExpander"] details {
+    border: none; background: transparent;
+  }
+  [class*="st-key-card-"] [data-testid="stExpander"] summary {
+    padding: 0 0 2px; font-size: 13px; color: #5d6e93;
+  }
+  @media (max-width: 640px) {
+    .gm-stat { min-width: 0; flex: 1 1 40%; max-width: none; padding: 8px 12px; }
+    .gm-stat b { font-size: 20px; }
+    .gm-meta { margin-left: 0; }
+  }
+</style>
+"""
+
+
+@dataclass(frozen=True)
+class Tag:
+    label: str
+    color: str  # blue | orange | gray
+
+
+@dataclass(frozen=True)
+class Stats:
+    recipients: int
+    covered: int
+    to_cover: int  # recipients other than yourself
+    bought: int
+    open_ideas: int
+
+
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+def initials(person: Person) -> str:
+    if person.is_self:
+        return "Me"
+    if person.is_group:
+        return "👥"
+    return (person.name.strip()[:1] or "?").upper()
+
+
+def status_tag(
+    person: Person, ideas: list[Idea], *, end: date | None, today: date, year: int
+) -> Tag:
+    if not season_is_open(end=end, today=today, year=year):
+        return Tag("Past", "gray")
+    if person.is_self:
+        return Tag("Your list", "gray")
+    if any(i.purchased for i in ideas):
+        return Tag("Covered", "blue")
+    return Tag("Needs a gift", "orange")
+
+
+def board_stats(recipients: list[Person], grouped: dict[str, list[Idea]]) -> Stats:
+    others = [r for r in recipients if not r.is_self]
+    rows = [i for r in recipients for i in grouped.get(r.person_id, [])]
+    covered = sum(any(i.purchased for i in grouped.get(r.person_id, [])) for r in others)
+    bought = sum(i.purchased for i in rows)
+    return Stats(len(recipients), covered, len(others), bought, len(rows) - bought)
+
+
+def countdown_text(days: int, end: date) -> str:
+    if days < 0:
+        return f"Passed · {end:%a %b %-d}"
+    if days == 0:
+        return f"Today! · {end:%a %b %-d}"
+    return f"{plural(days, 'day')} to go · {end:%a %b %-d}"
+
+
+def header_countdown(
+    occasion: Occasion, recipients: list[Person], *, year: int, today: date
+) -> str:
+    """Fixed holidays: one shared date. Birthdays: the next upcoming one in this year."""
+    if occasion.date_source == "fixed":
+        end = occasion_end_date(occasion=occasion, person=Person("", ""), year=year)
+        return countdown_text((end - today).days, end) if end else ""
+    upcoming = []
+    for person in recipients:
+        end = occasion_end_date(occasion=occasion, person=person, year=year)
+        if end and end >= today:
+            upcoming.append((end, person.name))
+    if not upcoming:
+        return "No more birthdays this year" if year <= today.year else ""
+    end, name = min(upcoming)
+    days = (end - today).days
+    when = "today!" if days == 0 else f"in {plural(days, 'day')}"
+    return f"Next: {name} {when} · {end:%b %-d}"
+
+
+def card_meta(
+    person: Person,
+    ideas: list[Idea],
+    *,
+    occasion: Occasion,
+    year: int,
+    people_by_id: dict[str, Person],
+) -> str:
+    bought = sum(i.purchased for i in ideas)
+    parts = [f"{bought} bought · {plural(len(ideas) - bought, 'idea')}"]
+    if person.is_group and person.member_ids:
+        names = [people_by_id[m].name for m in person.member_ids if m in people_by_id]
+        if names:
+            parts.insert(0, "Group · " + ", ".join(names))
+    end = occasion_end_date(occasion=occasion, person=person, year=year)
+    if occasion.date_source == "person_birthday":
+        parts.append(f"{end:%b %-d}" if end else "no birthday set")
+    elif end and person.birthday:
+        # Heads-up when a birthday lands soon after a fixed holiday (e.g. Dec 30 after Dec 25).
+        bday = occasion_end_date(
+            occasion=Occasion("", "", "person_birthday"), person=person, year=year
+        )
+        if bday and 0 < (bday - end).days <= 14:
+            parts.append(f"birthday {bday:%b %-d} ({plural((bday - end).days, 'day')} later)")
+    return " · ".join(parts)
+
+
+def card_header_html(person: Person, tag: Tag) -> str:
+    name = html.escape(person.name) + (" · wish list" if person.is_self else "")
+    return (
+        f'<div class="gm-head"><div class="gm-avatar">{html.escape(initials(person))}</div>'
+        f'<div class="gm-name">{name}</div>'
+        f'<span class="gm-tag {tag.color}">{html.escape(tag.label)}</span></div>'
+    )
+
+
+def stats_html(stats: Stats) -> str:
+    tiles = [
+        (str(stats.recipients), "recipients" if stats.recipients != 1 else "recipient"),
+        (f"{stats.covered} / {stats.to_cover}", "people covered"),
+        (str(stats.bought), "gifts bought" if stats.bought != 1 else "gift bought"),
+        (str(stats.open_ideas), "ideas still open" if stats.open_ideas != 1 else "idea still open"),
+    ]
+    body = "".join(f'<div class="gm-stat"><b>{v}</b><span>{k}</span></div>' for v, k in tiles)
+    return f'<div class="gm-stats">{body}</div>'
+
+
+def idea_subline(idea: Idea, people_by_id: dict[str, Person]) -> str:
+    """Markdown for the grey line under an idea title."""
+    parts = []
+    if idea.purchased:
+        parts.append("Bought")
+    if idea.link:
+        parts.append(f"[link ↗]({idea.link})")
+    if idea.ask_from_person_ids:
+        names = ", ".join(
+            people_by_id[p].name for p in idea.ask_from_person_ids if p in people_by_id
+        )
+        if names:
+            parts.append(f":blue-badge[ask {names}]")
+    if idea.notes:
+        parts.append(idea.notes)
+    return " · ".join(parts)

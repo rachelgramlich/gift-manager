@@ -58,6 +58,6 @@ See [AGENTS.md](../AGENTS.md) for repo-specific agent rules.
 
 | Screen | Candidate | Approved |
 |--------|-----------|----------|
-| Season board (v2) | `ui-mockup-v2-season-board-candidate.png` | **Layout approved 2026-11-29**; green palette pending |
+| Season board (v2) | — | `ui-mockup-v2-season-board-approved.png` (2026-11-29, cornflower A2) |
 
-**Your move:** pick a green palette; the approved PNG is the re-render in that palette.
+**Next:** implementation parity (Loop 2) against the approved PNG.

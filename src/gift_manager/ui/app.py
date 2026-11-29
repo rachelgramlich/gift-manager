@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -23,12 +24,22 @@ from gift_manager.domain.board import (
     run_season_closes,
     set_purchased,
 )
-from gift_manager.domain.season import days_until, occasion_end_date, season_is_open
+from gift_manager.domain.season import occasion_end_date
 from gift_manager.feedback import feedback_enabled, submit_feedback
 from gift_manager.models import Idea, Occasion, Person
 from gift_manager.store.base import GiftStore
 from gift_manager.store.factory import get_store
 from gift_manager.ui.auth import require_login
+from gift_manager.ui.view import (
+    CSS,
+    board_stats,
+    card_header_html,
+    card_meta,
+    header_countdown,
+    idea_subline,
+    stats_html,
+    status_tag,
+)
 
 NOTION_HUB_URL = "https://app.notion.com/p/425eab9e05398143a195c4548b6b5aaa"
 
@@ -40,22 +51,6 @@ def _store() -> GiftStore:
 
 def _today(tz: str) -> date:
     return datetime.now(ZoneInfo(tz)).date()
-
-
-def _status_badge(end: date | None, today: date, year: int) -> str:
-    if end is None:
-        return (
-            ":gray-badge[No date]"
-            if season_is_open(end=None, today=today, year=year)
-            else (":gray-badge[Past]")
-        )
-    days = days_until(end, today) or 0
-    if days < 0:
-        return f":gray-badge[Past · {end:%b %-d}]"
-    if days == 0:
-        return ":red-badge[Today!]"
-    color = "orange" if days <= 14 else "green"
-    return f":{color}-badge[{days} days · {end:%b %-d}]"
 
 
 def next_occasion_index(occasions: list[Occasion], people: list[Person], today: date) -> int:
@@ -76,10 +71,6 @@ def next_occasion_index(occasions: list[Occasion], people: list[Person], today: 
     return min(range(len(occasions)), key=lambda i: soonest(occasions[i]))
 
 
-def _plural(n: int, word: str) -> str:
-    return f"{n} {word}" if n == 1 else f"{n} {word}s"
-
-
 def _names(ids: tuple[str, ...], people_by_id: dict[str, Person]) -> str:
     return ", ".join(people_by_id[i].name for i in ids if i in people_by_id)
 
@@ -90,18 +81,21 @@ def _sidebar(
     with st.sidebar:
         if settings.demo_mode:
             st.info("Demo mode: sample data, nothing is saved to Notion.")
-        occasion = st.selectbox(
+        default = occasions[next_occasion_index(occasions, people, today)]
+        by_id = {o.occasion_id: o for o in occasions}
+        picked = st.pills(
             "Occasion",
-            occasions,
-            index=next_occasion_index(occasions, people, today),
-            format_func=lambda o: o.name,
+            list(by_id),
+            default=default.occasion_id,
+            format_func=lambda oid: by_id[oid].name,
+            key="occasion",
         )
+        occasion = by_id.get(picked or "", default)
         year = int(st.number_input("Year", 2000, 2100, value=today.year, step=1))
         if st.button("Close past seasons", use_container_width=True):
             n = run_season_closes(store, today=today)
             st.toast(f"Archived {n} gift(s)." if n else "Nothing to close.")
-        st.caption(f"Today: {today:%a %b %-d, %Y} · {settings.timezone}")
-        st.link_button("Open Notion hub", NOTION_HUB_URL, use_container_width=True)
+        st.link_button("Open Notion hub ↗", NOTION_HUB_URL, use_container_width=True)
         if feedback_enabled(settings):
             with st.expander("Send feedback"), st.form("feedback", clear_on_submit=True):
                 title = st.text_input("Summary")
@@ -112,7 +106,9 @@ def _sidebar(
                         st.success(f"Thanks! [View issue]({url})")
                     except Exception as exc:  # noqa: BLE001
                         st.error(f"Couldn't send feedback: {exc}")
+        st.caption(f"Today: {today:%a %b %-d, %Y} · {settings.timezone}")
         if settings.require_auth and st.user.is_logged_in:
+            st.caption(f"Signed in as {st.user.get('email', '')}")
             st.button("Sign out", on_click=st.logout, use_container_width=True)
     return occasion, year
 
@@ -127,54 +123,54 @@ def _idea_row(
     occasions: list[Occasion],
     people_by_id: dict[str, Person],
 ) -> None:
-    cols = st.columns([0.08, 0.8, 0.12], vertical_alignment="center")
-    bought = cols[0].checkbox(
-        "Purchased", value=idea.purchased, key=f"buy-{idea.idea_id}", label_visibility="collapsed"
-    )
+    # Horizontal container (not st.columns) so the row stays one line on phones.
+    row = st.container(horizontal=True, wrap=False, vertical_alignment="top", gap="small")
+    with row:
+        bought = st.checkbox(
+            "Purchased",
+            value=idea.purchased,
+            key=f"buy-{idea.idea_id}",
+            label_visibility="collapsed",
+            width="content",
+        )
+        title = f":gray[~~{idea.title}~~]" if idea.purchased else f"**{idea.title}**"
+        sub = idea_subline(idea, people_by_id)
+        st.markdown(title + (f"  \n:gray[{sub}]" if sub else ""), width="stretch")
+        archive = not idea.purchased and st.button(
+            ":material/archive:",
+            key=f"arch-{idea.idea_id}",
+            help="Archive this idea (moves it to Archived gifts)",
+            type="tertiary",
+            width="content",
+        )
     if bought != idea.purchased:
         store.upsert_idea(
             set_purchased(idea, purchased=bought, occasion_id=occasion.occasion_id, year=year)
         )
         st.rerun()
-    title = f"~~{idea.title}~~" if idea.purchased else f"**{idea.title}**"
-    if idea.link:
-        title += f" · [link]({idea.link})"
-    extras = []
-    if idea.purchased:
-        extras.append(":green[purchased]")
-    if idea.ask_from_person_ids:
-        extras.append(f"ask {_names(idea.ask_from_person_ids, people_by_id)}")
-    if idea.notes:
-        extras.append(idea.notes)
-    cols[1].markdown(title + ("  \n:gray[" + " · ".join(extras) + "]" if extras else ""))
-    if not idea.purchased and cols[2].button(
-        ":material/archive:",
-        key=f"arch-{idea.idea_id}",
-        help="Archive this idea (moves it to Archived gifts)",
-        type="tertiary",
-    ):
+    if archive:
         archive_idea(store, idea, people=people, occasions=occasions)
         st.rerun()
 
 
 def _add_idea_form(store: GiftStore, recipient: Person, askable: list[Person]) -> None:
     with st.form(f"add-{recipient.person_id}", clear_on_submit=True, border=False):
-        top = st.columns([0.78, 0.22], vertical_alignment="bottom")
-        title = top[0].text_input(
-            "New idea", placeholder="Add a gift idea…", label_visibility="collapsed"
-        )
-        submitted = top[1].form_submit_button("Add", use_container_width=True)
-        more = st.columns(2)
-        link = more[0].text_input(
-            "Link", placeholder="Link (optional)", label_visibility="collapsed"
-        )
-        ask = more[1].multiselect(
-            "Ask for advice",
-            [p for p in askable if p.person_id != recipient.person_id],
-            format_func=lambda p: p.name,
-            placeholder="Ask someone? (optional)",
-            label_visibility="collapsed",
-        )
+        with st.container(horizontal=True, wrap=False, vertical_alignment="bottom"):
+            title = st.text_input(
+                "New idea",
+                placeholder="Add a gift idea…",
+                label_visibility="collapsed",
+                width="stretch",
+            )
+            submitted = st.form_submit_button("Add", type="primary", width="content")
+        with st.expander("＋ link · ask someone"):
+            link = st.text_input("Link", placeholder="https://…")
+            ask = st.multiselect(
+                "Ask for advice",
+                [p for p in askable if p.person_id != recipient.person_id],
+                format_func=lambda p: p.name,
+                placeholder="Who might know what they want?",
+            )
         if submitted and title.strip():
             store.upsert_idea(
                 Idea(
@@ -191,20 +187,16 @@ def _add_idea_form(store: GiftStore, recipient: Person, askable: list[Person]) -
 def _recipient_card(recipient: Person, ideas: list[Idea], **ctx) -> None:
     occasion: Occasion = ctx["occasion"]
     year: int = ctx["year"]
-    today: date = ctx["today"]
     people_by_id: dict[str, Person] = ctx["people_by_id"]
     end = occasion_end_date(occasion=occasion, person=recipient, year=year)
-    bought = sum(i.purchased for i in ideas)
-    with st.container(border=True):
-        label = ("👥 " if recipient.is_group else "") + recipient.name
-        if recipient.is_self:
-            label += " · wish list"
-        st.markdown(f"#### {label} &nbsp; {_status_badge(end, today, year)}")
-        sub = [f"{bought} bought · {_plural(len(ideas) - bought, 'idea')}"]
-        if recipient.is_group and recipient.member_ids:
-            sub.append("Members: " + _names(recipient.member_ids, people_by_id))
-        st.caption(" · ".join(sub))
-        if not ideas:
+    tag = status_tag(recipient, ideas, end=end, today=ctx["today"], year=year)
+    with st.container(border=True, key=f"card-{recipient.person_id}"):
+        st.markdown(card_header_html(recipient, tag), unsafe_allow_html=True)
+        meta = card_meta(recipient, ideas, occasion=occasion, year=year, people_by_id=people_by_id)
+        st.markdown(f'<div class="gm-meta">{html.escape(meta)}</div>', unsafe_allow_html=True)
+        if ideas:
+            st.progress(sum(i.purchased for i in ideas) / len(ideas))
+        else:
             st.markdown(":gray[_No ideas yet._]")
         for idea in ideas:
             _idea_row(
@@ -279,15 +271,18 @@ def board_page() -> None:
         st.stop()
     occasion, year = _sidebar(occasions, people, today, store, settings)
 
-    st.title(f"{occasion.name} {year}")
     recipients = recipients_for_occasion(people, occasion)
     grouped = board_ideas(ideas, occasion_id=occasion.occasion_id, year=year)
-    total = sum(len(grouped.get(r.person_id, [])) for r in recipients)
-    bought = sum(i.purchased for r in recipients for i in grouped.get(r.person_id, []))
-    st.caption(
-        f"{_plural(len(recipients), 'recipient')} · {bought} bought · "
-        f"{_plural(total - bought, 'idea')} to go"
-    )
+    head = st.columns([0.6, 0.4], vertical_alignment="center")
+    head[0].title(f"{occasion.name} {year}")
+    countdown = header_countdown(occasion, recipients, year=year, today=today)
+    if countdown:
+        head[1].markdown(
+            f'<div style="text-align:right"><span class="gm-count">{html.escape(countdown)}'
+            "</span></div>",
+            unsafe_allow_html=True,
+        )
+    st.markdown(stats_html(board_stats(recipients, grouped)), unsafe_allow_html=True)
 
     if not recipients:
         st.info(
@@ -304,24 +299,41 @@ def board_page() -> None:
         "people_by_id": {p.person_id: p for p in people},
         "askable": [p for p in people if p.askable_for_wish_list and not p.is_group],
     }
-    cols = st.columns(2, gap="medium")
-    for n, recipient in enumerate(recipients):
-        with cols[n % 2]:
-            _recipient_card(recipient, grouped.get(recipient.person_id, []), **ctx)
+    # One st.columns row per pair, so phones (where columns stack) keep the same order.
+    for start in range(0, len(recipients), 2):
+        cols = st.columns(2, gap="medium")
+        for col, recipient in zip(cols, recipients[start : start + 2], strict=False):
+            with col:
+                _recipient_card(recipient, grouped.get(recipient.person_id, []), **ctx)
 
-    st.divider()
     _history(store, store.list_people(active_only=False), store.list_occasions(active_only=False))
 
 
 def main() -> None:
-    st.set_page_config(page_title="Gift Manager", page_icon="🎁", layout="wide")
-    require_login(get_settings())
-    nav = st.navigation(
-        [
-            st.Page(board_page, title="Season board", icon="🎁", default=True),
-            st.Page(Path(__file__).with_name("setup_page.py"), title="Setup", icon="🧭"),
-        ]
+    st.set_page_config(
+        page_title="Gift Manager",
+        page_icon="🎁",
+        layout="wide",
+        initial_sidebar_state="auto",  # open on desktop, collapsed on phones; always toggleable
     )
+    st.markdown(CSS, unsafe_allow_html=True)
+    require_login(get_settings())
+    pages = [
+        st.Page(board_page, title="Season board", icon=":material/redeem:", default=True),
+        st.Page(Path(__file__).with_name("setup_page.py"), title="Setup", icon=":material/tune:"),
+    ]
+    nav = st.navigation(pages, position="hidden")
+    # Brand above the page links, as in the approved mockup. The sidebar collapses via its
+    # built-in toggle (and starts collapsed on phones).
+    with st.sidebar:
+        st.markdown(
+            '<div class="gm-brand">🎁 Gift Manager</div>'
+            '<div class="gm-brand-sub">Household gift lists</div>',
+            unsafe_allow_html=True,
+        )
+        for page in pages:
+            st.page_link(page)
+        st.divider()
     nav.run()
 
 
