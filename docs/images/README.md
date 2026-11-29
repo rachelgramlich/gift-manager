@@ -7,3 +7,5 @@
 Source HTML lives in `mockup-src/`; re-render with headless Chrome at 1440px wide.
 Workflow: [UI_APPROVAL_WORKFLOW.md](../UI_APPROVAL_WORKFLOW.md).
 
+
+| `ui-mockup-v3-season-board-candidate.png` | **In review:** Done checkbox, inline edit (✎), "＋ More details" on add (no drawer) |
