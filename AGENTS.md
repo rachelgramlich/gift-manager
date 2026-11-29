@@ -17,6 +17,11 @@ Non-UI work (domain, Notion store, tests) is not mockup-gated but should not fig
 just check
 ```
 
+`just check` runs ruff lint, `ruff format --check`, and pytest. `just setup` installs a
+pre-push hook that runs it automatically, and GitHub Actions runs the same checks (`just ci`,
+plus actionlint) on every PR and push to `main`. Fix failures with `just lint` / `just format`.
+The ruff `rev` in `.pre-commit-config.yaml` must match the `ruff>=` floor in `pyproject.toml`.
+
 ## Labels (when using GitHub backlog)
 
 | Item | Value |
