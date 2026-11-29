@@ -17,10 +17,27 @@ from gift_manager.models import ArchivedGift, Idea, Occasion, Person
 from gift_manager.store.base import GiftStore
 
 
-def recipients_for_occasion(people: list[Person], occasion_id: str) -> list[Person]:
-    """Active people/groups whose Occasions include this one, in Sort order then name."""
-    rows = [p for p in people if p.active and occasion_id in p.occasion_ids]
-    return sorted(rows, key=lambda p: (p.sort_order is None, p.sort_order or 0, p.name.lower()))
+def _manual_order(p: Person) -> tuple:
+    return (p.sort_order is None, p.sort_order or 0, p.name.lower())
+
+
+def recipients_for_occasion(people: list[Person], occasion: Occasion) -> list[Person]:
+    """Active people/groups whose Occasions include this one.
+
+    Fixed-date holidays follow the manual Sort order on People. Birthdays follow the calendar
+    (month, day), with Sort order as the tiebreaker; anyone without a birthday goes last.
+    """
+    rows = [p for p in people if p.active and occasion.occasion_id in p.occasion_ids]
+    if occasion.date_source == "person_birthday":
+        return sorted(
+            rows,
+            key=lambda p: (
+                p.birthday is None,
+                (p.birthday.month, p.birthday.day) if p.birthday else (0, 0),
+                *_manual_order(p),
+            ),
+        )
+    return sorted(rows, key=_manual_order)
 
 
 def board_ideas(ideas: list[Idea], *, occasion_id: str, year: int) -> dict[str, list[Idea]]:

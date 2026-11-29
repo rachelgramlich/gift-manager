@@ -6,7 +6,8 @@
 
 - Sidebar: **Occasion** (defaults to the next one coming up) + **Year**; **Close past seasons**;
   link to the Notion hub; optional feedback box and sign-out.
-- Main: one card per recipient whose **Occasions** include the selected one, in **Sort order**.
+- Main: one card per recipient whose **Occasions** include the selected one. Fixed-date
+  holidays use the manual **Sort order**; birthdays go by date, then Sort order.
   Groups show their members; your own row is labeled *wish list*.
 - Per card: countdown badge, open ideas + ideas bought for this occasion/year, **Purchased**
   checkbox, link, "ask …" hint, notes, archive button, add idea (with optional link and

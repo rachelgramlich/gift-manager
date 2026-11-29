@@ -22,9 +22,21 @@ OFF = Person("off", "Off", None, ("x",), active=False)
 NOX = Person("nox", "Nox", None, ("b",))
 
 
-def test_recipients_filtered_and_sorted() -> None:
-    names = [p.name for p in recipients_for_occasion([ZED, SAM, OFF, ANN, NOX], "x")]
+def test_fixed_holiday_uses_manual_sort_order() -> None:
+    names = [p.name for p in recipients_for_occasion([ZED, SAM, OFF, ANN, NOX], XMAS)]
     assert names == ["Ann", "Sam", "Zed"]
+
+
+def test_birthdays_sort_by_date_then_manual_order() -> None:
+    people = [
+        Person("dec", "Dec", date(1980, 12, 1), ("b",), sort_order=1),
+        Person("mar2", "Mar B", date(1995, 3, 9), ("b",), sort_order=5),
+        Person("mar1", "Mar A", date(1970, 3, 9), ("b",), sort_order=2),
+        Person("jan", "Jan", date(2001, 1, 20), ("b",), sort_order=9),
+        Person("none", "Nobday", None, ("b",), sort_order=0),
+    ]
+    names = [p.name for p in recipients_for_occasion(people, BDAY)]
+    assert names == ["Jan", "Mar A", "Mar B", "Dec", "Nobday"]
 
 
 def test_board_shows_open_ideas_and_this_seasons_purchases() -> None:
@@ -100,5 +112,5 @@ def test_demo_store_has_open_christmas_board() -> None:
     store = demo_store(today)
     assert run_season_closes(store, today=today) == 0
     xmas = next(o for o in store.list_occasions() if o.name == "Christmas")
-    recipients = recipients_for_occasion(store.list_people(), xmas.occasion_id)
+    recipients = recipients_for_occasion(store.list_people(), xmas)
     assert recipients[0].is_self and any(r.is_group for r in recipients)

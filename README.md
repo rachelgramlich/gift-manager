@@ -19,7 +19,8 @@ just check     # lint + tests
 ## How it works
 
 - **People** (solo or groups) list the **Occasions** they celebrate. The board for an occasion
-  shows everyone who has it, in **Sort order**.
+  shows everyone who has it: fixed-date holidays in your **Sort order**, birthdays by date
+  (Sort order breaks ties).
 - **Ideas** belong to a person and aren't tied to an occasion until you buy them. Ticking
   *purchased* stamps the idea with the selected occasion and year.
 - After that occasion's date (Christmas = Dec 25; Birthday = that person's birthday), purchased

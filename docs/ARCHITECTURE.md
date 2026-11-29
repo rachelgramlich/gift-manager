@@ -19,7 +19,9 @@ a thin store layer, Streamlit UI.
 | **Archived gift** | History: purchased ideas after the occasion passes, plus ideas archived by hand |
 
 Which recipients appear on an occasion board comes from **People → Occasions** (relation);
-the v1 Person Occasions table is gone.
+the v1 Person Occasions table is gone. **Order:** fixed-date holidays use People → Sort order
+(blank last, then name); Birthday sorts by birthday month/day, with Sort order as tiebreaker
+(no birthday last).
 
 ---
 

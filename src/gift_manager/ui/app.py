@@ -63,7 +63,7 @@ def next_occasion_index(occasions: list[Occasion], people: list[Person], today: 
 
     def soonest(occ: Occasion) -> int:
         best = 10_000
-        for person in recipients_for_occasion(people, occ.occasion_id) or [Person("", "")]:
+        for person in recipients_for_occasion(people, occ) or [Person("", "")]:
             for year in (today.year, today.year + 1):
                 end = occasion_end_date(occasion=occ, person=person, year=year)
                 if end and end >= today:
@@ -280,7 +280,7 @@ def board_page() -> None:
     occasion, year = _sidebar(occasions, people, today, store, settings)
 
     st.title(f"{occasion.name} {year}")
-    recipients = recipients_for_occasion(people, occasion.occasion_id)
+    recipients = recipients_for_occasion(people, occasion)
     grouped = board_ideas(ideas, occasion_id=occasion.occasion_id, year=year)
     total = sum(len(grouped.get(r.person_id, [])) for r in recipients)
     bought = sum(i.purchased for r in recipients for i in grouped.get(r.person_id, []))
