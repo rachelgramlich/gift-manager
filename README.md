@@ -9,11 +9,11 @@ Repository: https://github.com/rachelgramlich/gift-manager
 ## Quick start
 
 ```bash
-just setup     # install deps (uv)
+just setup     # install deps (uv) + git hooks
 just demo      # try it on sample data, no Notion needed → http://127.0.0.1:8766
 just wizard    # one-time: paste your Notion integration secret, writes .streamlit/secrets.toml
 just ui        # the real app on your Notion data → http://127.0.0.1:8766
-just check     # lint + tests
+just check     # lint + format check + tests (also runs on git push and in CI)
 ```
 
 ## How it works
