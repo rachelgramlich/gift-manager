@@ -3,16 +3,17 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "gift-list-hub"
+name = "gift-manager"
 version = "0.1.0"
-description = "Gift ideas and gift history (Notion-backed Streamlit)"
-requires-python = ">=3.12,<3.13"
+description = "Gift Manager — ideas and history (Notion-backed Streamlit)"
+requires-python = ">=3.12,<3.15"
 dependencies = [
     "notion-client>=3.1.0",
     "pydantic>=2.7.0",
     "pydantic-settings>=2.7.0",
     "python-dotenv>=1.0.1",
-    "streamlit>=1.42.0",
+    "requests>=2.32.0",
+    "streamlit[auth]>=1.42.0",
 ]
 
 [tool.uv]
