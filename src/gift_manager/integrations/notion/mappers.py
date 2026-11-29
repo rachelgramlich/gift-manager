@@ -25,47 +25,6 @@ def _checkbox(props: dict[str, Any], name: str, default: bool) -> bool:
     return nc.checkbox_value(props.get(name)) if name in props else default
 
 
-def _text_or_number(props: dict[str, Any], name: str) -> str:
-    """Size/Color are text columns; tolerate a number column too."""
-    prop = props.get(name)
-    num = nc.number_value(prop)
-    if num is not None:
-        return str(int(num)) if float(num).is_integer() else str(num)
-    return nc.plain_text(prop)
-
-
-def _details(props: dict[str, Any]) -> dict[str, Any]:
-    """Shared detail columns on Ideas and Archived gifts (missing columns → defaults)."""
-    priority = nc.select_name(props.get("Priority"))
-    return {
-        "link": nc.url_value(props.get("Link")),
-        "alt_link": nc.url_value(props.get("Alt link")),
-        "size": _text_or_number(props, "Size"),
-        "color": _text_or_number(props, "Color"),
-        "quantity": _int_or_none(nc.number_value(props.get("Quantity"))),
-        "price": nc.number_value(props.get("Price")),
-        "priority": priority if priority in ("High", "Medium") else "",
-        "recurring": nc.checkbox_value(props.get("Recurring")),
-        "with_person_ids": tuple(nc.relation_ids(props.get("With"))),
-        "ask_from_person_ids": tuple(nc.relation_ids(props.get("Ask from"))),
-    }
-
-
-def _details_to_properties(row: Idea | ArchivedGift) -> dict[str, Any]:
-    return {
-        "Link": nc.url_prop(row.link),
-        "Alt link": nc.url_prop(row.alt_link),
-        "Size": nc.rich_text_value(row.size),
-        "Color": nc.rich_text_value(row.color),
-        "Quantity": nc.number_or_clear(row.quantity),
-        "Price": nc.number_or_clear(row.price),
-        "Priority": nc.select_value(row.priority),
-        "Recurring": nc.checkbox_prop(row.recurring),
-        "With": nc.relation_prop(list(row.with_person_ids)),
-        "Ask from": nc.relation_prop(list(row.ask_from_person_ids)),
-    }
-
-
 def page_to_occasion(page: dict[str, Any]) -> Occasion:
     props = page.get("properties") or {}
     source = nc.select_name(props.get("Date source")) or "fixed"
@@ -112,7 +71,8 @@ def page_to_idea(page: dict[str, Any]) -> Idea:
         notes=nc.plain_text(props.get("Notes")),
         added_year=int(created[:4]) if created[:4].isdigit() else None,
         notion_url=str(page.get("url") or ""),
-        **_details(props),
+        link=nc.url_value(props.get("Link")),
+        ask_from_person_ids=tuple(nc.relation_ids(props.get("Ask from"))),
     )
 
 
@@ -131,7 +91,8 @@ def page_to_archived_gift(page: dict[str, Any]) -> ArchivedGift:
         notes=nc.plain_text(props.get("Notes")),
         notion_url=str(page.get("url") or ""),
         from_person_ids=tuple(nc.relation_ids(props.get("From"))),
-        **_details(props),
+        link=nc.url_value(props.get("Link")),
+        ask_from_person_ids=tuple(nc.relation_ids(props.get("Ask from"))),
     )
 
 
@@ -143,7 +104,8 @@ def idea_to_properties(idea: Idea) -> dict[str, Any]:
         "Occasion": nc.relation_prop([idea.occasion_id] if idea.occasion_id else []),
         "Year": nc.number_or_clear(idea.year),
         "Notes": nc.rich_text_value(idea.notes),
-        **_details_to_properties(idea),
+        "Link": nc.url_prop(idea.link),
+        "Ask from": nc.relation_prop(list(idea.ask_from_person_ids)),
     }
 
 
@@ -158,5 +120,6 @@ def archived_gift_to_properties(gift: ArchivedGift) -> dict[str, Any]:
         "Purchased": nc.checkbox_prop(gift.purchased),
         "Notes": nc.rich_text_value(gift.notes),
         "From": nc.relation_prop(list(gift.from_person_ids)),
-        **_details_to_properties(gift),
+        "Link": nc.url_prop(gift.link),
+        "Ask from": nc.relation_prop(list(gift.ask_from_person_ids)),
     }

@@ -79,20 +79,3 @@ def test_idea_subline() -> None:
     assert idea_subline(idea, {"mom": MOM}) == (
         "Bought · [link ↗](https://x.test) · :blue-badge[ask Mom] · n"
     )
-
-
-def test_idea_subline_shows_new_detail_fields() -> None:
-    idea = Idea(
-        "1",
-        "Boots",
-        "me",
-        size="9.5",
-        color="Black",
-        quantity=2,
-        price=120.0,
-        priority="High",
-        recurring=True,
-    )
-    assert idea_subline(idea, {}) == (
-        ":orange-badge[High priority] · size 9.5 · Black · ×2 · $120 · every year"
-    )

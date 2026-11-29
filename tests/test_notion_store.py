@@ -136,23 +136,7 @@ PAGES = {
 }
 
 
-DETAIL_COLS = [
-    "Link",
-    "Alt link",
-    "Size",
-    "Color",
-    "Quantity",
-    "Price",
-    "Priority",
-    "Recurring",
-    "With",
-    "Ask from",
-    "Notes",
-    "Gifts for",
-    "Occasion",
-    "Year",
-    "Purchased",
-]
+DETAIL_COLS = ["Link", "Ask from", "Notes", "Gifts for", "Occasion", "Year", "Purchased"]
 COLUMNS = {
     "idea-ds": ["Gift idea", *DETAIL_COLS],
     "arch-ds": ["Name", "Given on", "What", "From", *DETAIL_COLS],
@@ -267,68 +251,17 @@ def test_archive_and_delete(fake) -> None:
     client.pages.update.assert_called_with(page_id="i1", in_trash=True)
 
 
-def test_new_detail_fields_round_trip(fake) -> None:
-    store, client = fake
-    client.pages.create.return_value = PAGES["ideas"][1]
-    store.upsert_idea(
-        Idea(
-            "",
-            "Boots",
-            "p1",
-            alt_link="https://b.test",
-            size="9.5",
-            color="Black",
-            quantity=2,
-            price=120.0,
-            priority="High",
-            recurring=True,
-            with_person_ids=("p2",),
-        )
-    )
-    props = client.pages.create.call_args.kwargs["properties"]
-    assert props["Alt link"] == {"url": "https://b.test"}
-    assert props["Size"]["rich_text"][0]["text"]["content"] == "9.5"
-    assert props["Quantity"] == {"number": 2.0} and props["Price"] == {"number": 120.0}
-    assert props["Priority"] == {"select": {"name": "High"}}
-    assert props["Recurring"] == {"checkbox": True}
-    assert props["With"] == {"relation": [{"id": "p2"}]}
-
-
 def test_columns_missing_in_notion_are_not_sent(monkeypatch: pytest.MonkeyPatch, fake) -> None:
     _store, client = fake
     client.request.side_effect = _schema({"idea-ds": ["Gift idea", "Gifts for", "Purchased"]})
     store = NotionGiftStore(_store._s)
     client.pages.create.return_value = PAGES["ideas"][1]
-    store.upsert_idea(Idea("", "Boots", "p1", size="9.5", priority="High"))
+    store.upsert_idea(Idea("", "Boots", "p1", link="https://x.test", notes="n"))
     assert set(client.pages.create.call_args.kwargs["properties"]) == {
         "Gift idea",
         "Gifts for",
         "Purchased",
     }
-
-
-def test_reads_detail_columns(monkeypatch: pytest.MonkeyPatch, fake) -> None:
-    store, _ = fake
-    page = {
-        "id": "i9",
-        "properties": {
-            "Gift idea": _title("Sneakers"),
-            "Gifts for": _rel("p1"),
-            "Size": _num(9.5),
-            "Color": _text("White"),
-            "Quantity": _num(1),
-            "Price": _num(85),
-            "Priority": _select("Medium"),
-            "Recurring": _check(True),
-            "With": _rel("p2"),
-            "Alt link": {"type": "url", "url": "https://alt.test"},
-        },
-    }
-    monkeypatch.setattr(nc, "paginate_data_source", lambda _c, ds: [page])
-    (idea,) = store.list_ideas()
-    assert (idea.size, idea.color, idea.quantity, idea.price) == ("9.5", "White", 1, 85)
-    assert (idea.priority, idea.recurring, idea.with_person_ids) == ("Medium", True, ("p2",))
-    assert idea.alt_link == "https://alt.test"
 
 
 def test_archived_name_is_used_when_what_is_empty(monkeypatch: pytest.MonkeyPatch, fake) -> None:

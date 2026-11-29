@@ -33,25 +33,6 @@ class Person:
     notion_url: str = ""
 
 
-Priority = Literal["", "High", "Medium"]
-
-
-@dataclass(frozen=True)
-class GiftDetails:
-    """Detail columns shared by Ideas and Archived gifts, so archiving loses nothing."""
-
-    link: str = ""
-    alt_link: str = ""
-    size: str = ""
-    color: str = ""
-    quantity: int | None = None
-    price: float | None = None  # rough cost of one, in dollars
-    priority: Priority = ""
-    recurring: bool = False
-    with_person_ids: tuple[str, ...] = ()  # "With": people you're splitting a joint gift with
-    ask_from_person_ids: tuple[str, ...] = ()  # "Ask from": who you could suggest it to
-
-
 @dataclass(frozen=True)
 class Idea:
     idea_id: str
@@ -65,17 +46,6 @@ class Idea:
     ask_from_person_ids: tuple[str, ...] = ()
     added_year: int | None = None
     notion_url: str = ""
-    alt_link: str = ""
-    size: str = ""
-    color: str = ""
-    quantity: int | None = None
-    price: float | None = None
-    priority: Priority = ""
-    recurring: bool = False
-    with_person_ids: tuple[str, ...] = ()
-
-    def details(self) -> GiftDetails:
-        return details_of(self)
 
 
 @dataclass(frozen=True)
@@ -91,23 +61,8 @@ class ArchivedGift:
     notes: str = ""
     notion_url: str = ""
     link: str = ""
-    alt_link: str = ""
-    size: str = ""
-    color: str = ""
-    quantity: int | None = None
-    price: float | None = None
-    priority: Priority = ""
-    recurring: bool = False
-    with_person_ids: tuple[str, ...] = ()
-    ask_from_person_ids: tuple[str, ...] = ()
+    ask_from_person_ids: tuple[str, ...] = ()  # "Ask from": who you could suggest it to
     from_person_ids: tuple[str, ...] = ()  # "From": who gave it (gifts you received)
-
-
-DETAIL_FIELDS = tuple(GiftDetails.__dataclass_fields__)
-
-
-def details_of(row: Idea | ArchivedGift) -> GiftDetails:
-    return GiftDetails(**{f: getattr(row, f) for f in DETAIL_FIELDS})
 
 
 CurrentItem = Idea
