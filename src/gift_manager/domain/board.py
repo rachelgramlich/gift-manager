@@ -21,13 +21,9 @@ def _manual_order(p: Person) -> tuple:
     return (p.sort_order is None, p.sort_order or 0, p.name.lower())
 
 
-def recipients_for_occasion(people: list[Person], occasion: Occasion) -> list[Person]:
-    """Active people/groups whose Occasions include this one.
-
-    Fixed-date holidays follow the manual Sort order on People. Birthdays follow the calendar
-    (month, day), with Sort order as the tiebreaker; anyone without a birthday goes last.
-    """
-    rows = [p for p in people if p.active and occasion.occasion_id in p.occasion_ids]
+def _sort_for_occasion(rows: list[Person], occasion: Occasion) -> list[Person]:
+    """Fixed-date holidays: manual Sort order. Birthdays: calendar date, Sort order breaks ties,
+    no birthday last."""
     if occasion.date_source == "person_birthday":
         return sorted(
             rows,
@@ -40,6 +36,24 @@ def recipients_for_occasion(people: list[Person], occasion: Occasion) -> list[Pe
     return sorted(rows, key=_manual_order)
 
 
+def recipients_for_occasion(people: list[Person], occasion: Occasion) -> list[Person]:
+    """Active people/groups whose Gift occasions include this one."""
+    rows = [p for p in people if p.active and occasion.occasion_id in p.occasion_ids]
+    return _sort_for_occasion(rows, occasion)
+
+
+def card_only_for_occasion(people: list[Person], occasion: Occasion) -> list[Person]:
+    """Active people who get a card (not a gift) for this occasion. Gift wins if both are set."""
+    rows = [
+        p
+        for p in people
+        if p.active
+        and occasion.occasion_id in p.card_occasion_ids
+        and occasion.occasion_id not in p.occasion_ids
+    ]
+    return _sort_for_occasion(rows, occasion)
+
+
 def done_label(occasion: Occasion, year: int) -> str:
     return f"{occasion.name} {year}"
 
@@ -48,13 +62,35 @@ def is_done(person: Person, occasion: Occasion, year: int) -> bool:
     return done_label(occasion, year) in person.done_for
 
 
-def set_done(store: GiftStore, person: Person, occasion: Occasion, year: int, done: bool) -> None:
-    """Tick/untick a person for one occasion + year; open ideas are left alone."""
-    label = done_label(occasion, year)
+def _set_label(store: GiftStore, person: Person, label: str, on: bool) -> None:
     labels = [x for x in person.done_for if x != label]
-    if done:
+    if on:
         labels.append(label)
     store.set_done_for(person.person_id, tuple(labels))
+
+
+def set_done(store: GiftStore, person: Person, occasion: Occasion, year: int, done: bool) -> None:
+    """Tick/untick a person for one occasion + year; open ideas are left alone."""
+    _set_label(store, person, done_label(occasion, year), done)
+
+
+def card_label(occasion: Occasion, year: int) -> str:
+    """Card-sent tag, e.g. "Christmas 2026 card" (never collides with the gift Done tag)."""
+    return f"{done_label(occasion, year)} card"
+
+
+def gets_card(person: Person, occasion: Occasion) -> bool:
+    return occasion.occasion_id in person.card_occasion_ids
+
+
+def is_card_sent(person: Person, occasion: Occasion, year: int) -> bool:
+    return card_label(occasion, year) in person.done_for
+
+
+def set_card_sent(
+    store: GiftStore, person: Person, occasion: Occasion, year: int, sent: bool
+) -> None:
+    _set_label(store, person, card_label(occasion, year), sent)
 
 
 def board_ideas(ideas: list[Idea], *, occasion_id: str, year: int) -> dict[str, list[Idea]]:

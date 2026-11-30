@@ -51,10 +51,15 @@ Occasion (title) · Date source (select: `fixed` | `person_birthday`) · Month �
 Active (checkbox) · Notes
 
 ### `[GLM] People`
-Name (title) · Birthday (date) · Occasions (relation → Occasions) · Sort order (number) ·
+Name (title) · Birthday (date) · Gift occasions (relation → Occasions; formerly "Occasions",
+the app reads either name) · Card occasions (relation → Occasions: they get a card) ·
+Sort order (number) ·
 Active · Is self · Is group · Askable for wish list (checkbox) · Members / Groups (self-relation) ·
 Done for (multi-select, e.g. `Christmas 2026`: person checked off for that occasion + year
-from the board; open ideas are kept)
+from the board; open ideas are kept; `Christmas 2026 card` = card sent)
+
+Card-only for an occasion = in Card occasions but not Gift occasions → compact "✉️ Card only"
+list below the gift cards. In both → normal gift card with a "✉️ Card sent" tick.
 
 ### `[GLM] Ideas`
 Gift idea (title) · Gifts for (relation → People, first one used) · Purchased (checkbox) ·
@@ -178,5 +183,6 @@ See [FEATURES.md](./FEATURES.md). Implementation sign-off uses [UI_ACCEPTANCE.md
 | 2026-11-27 | Mockup-gated UI workflow; v1 UI candidates in `docs/images/` (**pending approval**) |
 | 2026-11-29 | v2 schema (People.Occasions, groups, Ideas, Archived gifts); `gift_manager` package with Notion store; v2 season board mockup candidate |
 | 2026-11-29 | Owner approved v2 season board layout; palette A2 medium cornflower (green rejected); collapsible nav required |
+| 2026-11-29 | v6 card-only list + Card sent tick approved and built (People: Gift occasions rename, Card occasions) |
 | 2026-11-29 | v5 collapsible cards approved ("I love this!") and built |
 | 2026-11-29 | Schema trimmed by owner (no size/price/priority etc.); People.Done for added; v3 board approved (Done, inline edit, More details; no drawer) |

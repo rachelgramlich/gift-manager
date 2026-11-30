@@ -105,3 +105,13 @@ def test_idea_peek_and_toggle_label() -> None:
     assert toggle_label(12, 4, False) == "Show 12 ideas + 4 bought ▾"
     assert toggle_label(0, 2, False) == "Show 2 bought ▾"
     assert toggle_label(0, 0, False) == "Add ideas ▾"
+
+
+def test_stats_show_cards_sent_tile_only_when_tracked() -> None:
+    from dataclasses import replace
+
+    from gift_manager.ui.view import stats_html
+
+    base = board_stats([SAM], {})
+    assert "cards sent" not in stats_html(base)
+    assert "1 / 3" in stats_html(replace(base, cards_sent=1, cards_total=3))

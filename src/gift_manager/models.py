@@ -23,7 +23,7 @@ class Person:
     person_id: str
     name: str
     birthday: date | None = None
-    occasion_ids: tuple[str, ...] = ()
+    occasion_ids: tuple[str, ...] = ()  # "Gift occasions" (formerly "Occasions")
     sort_order: int | None = None
     active: bool = True
     is_self: bool = False
@@ -32,6 +32,7 @@ class Person:
     member_ids: tuple[str, ...] = ()
     notion_url: str = ""
     done_for: tuple[str, ...] = ()  # "Done for" labels like "Christmas 2026"
+    card_occasion_ids: tuple[str, ...] = ()  # "Card occasions": card only, no gift
 
 
 @dataclass(frozen=True)
