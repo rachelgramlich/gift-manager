@@ -299,3 +299,20 @@ def test_done_for_reads_and_writes(monkeypatch: pytest.MonkeyPatch, fake) -> Non
             "Done for": {"multi_select": [{"name": "Christmas 2026"}, {"name": "Birthday 2026"}]}
         },
     )
+
+
+def test_gift_and_card_occasions_columns(monkeypatch: pytest.MonkeyPatch, fake) -> None:
+    store, _ = fake
+    old = {"id": "p1", "properties": {"Name": _title("Old"), "Occasions": _rel("o1")}}
+    new = {
+        "id": "p2",
+        "properties": {
+            "Name": _title("New"),
+            "Gift occasions": _rel("o1"),
+            "Card occasions": _rel("o2"),
+        },
+    }
+    monkeypatch.setattr(nc, "paginate_data_source", lambda _c, ds: [old, new])
+    a, b = store.list_people()
+    assert a.occasion_ids == ("o1",) and a.card_occasion_ids == ()
+    assert b.occasion_ids == ("o1",) and b.card_occasion_ids == ("o2",)

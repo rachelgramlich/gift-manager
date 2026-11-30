@@ -160,3 +160,42 @@ def test_done_is_per_occasion_and_year_and_keeps_ideas() -> None:
     assert [i.title for i in store.list_ideas()] == ["Book"]
     set_done(store, sam, XMAS, 2026, False)
     assert store.list_people()[0].done_for == ()
+
+
+def test_card_only_list_excludes_gift_recipients_and_sorts_birthdays_by_date() -> None:
+    from gift_manager.domain.board import card_only_for_occasion
+
+    rick = Person("rick", "Rick", date(1960, 12, 28), (), 5, card_occasion_ids=("b", "x"))
+    joe = Person("joe", "Joe", date(1940, 12, 4), (), 9, card_occasion_ids=("b",))
+    emma = Person("emma", "Emma", date(1995, 12, 12), ("x",), 1, card_occasion_ids=("b",))
+    both = Person("mom", "Mom", date(1960, 12, 30), ("x", "b"), 2, card_occasion_ids=("x", "b"))
+    off = Person("off", "Off", None, (), 3, card_occasion_ids=("x",), active=False)
+    people = [rick, joe, emma, both, off]
+    assert [p.name for p in card_only_for_occasion(people, BDAY)] == ["Joe", "Emma", "Rick"]
+    assert [p.name for p in card_only_for_occasion(people, XMAS)] == ["Rick"]
+    assert [p.name for p in recipients_for_occasion(people, XMAS)] == ["Emma", "Mom"]
+
+
+def test_card_sent_tag_is_separate_from_done() -> None:
+    from gift_manager.domain.board import (
+        card_label,
+        gets_card,
+        is_card_sent,
+        is_done,
+        set_card_sent,
+        set_done,
+    )
+
+    mom = Person("mom", "Mom", None, ("x",), card_occasion_ids=("x",))
+    store = MemoryGiftStore(occasions=[XMAS], people=[mom])
+    assert gets_card(mom, XMAS) and not gets_card(SAM, XMAS)
+    set_card_sent(store, mom, XMAS, 2026, True)
+    mom = store.list_people()[0]
+    assert card_label(XMAS, 2026) == "Christmas 2026 card"
+    assert is_card_sent(mom, XMAS, 2026) and not is_done(mom, XMAS, 2026)
+    set_done(store, mom, XMAS, 2026, True)
+    mom = store.list_people()[0]
+    assert set(mom.done_for) == {"Christmas 2026", "Christmas 2026 card"}
+    set_card_sent(store, mom, XMAS, 2026, False)
+    mom = store.list_people()[0]
+    assert mom.done_for == ("Christmas 2026",)

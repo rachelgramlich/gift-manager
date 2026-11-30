@@ -47,7 +47,9 @@ def page_to_person(page: dict[str, Any]) -> Person:
         person_id=str(page.get("id", "")),
         name=nc.plain_text(props.get("Name")),
         birthday=_iso_date(nc.date_start(props.get("Birthday"))),
-        occasion_ids=tuple(nc.relation_ids(props.get("Occasions"))),
+        # "Occasions" was renamed "Gift occasions"; read whichever exists.
+        occasion_ids=tuple(nc.relation_ids(props.get("Gift occasions") or props.get("Occasions"))),
+        card_occasion_ids=tuple(nc.relation_ids(props.get("Card occasions"))),
         sort_order=_int_or_none(nc.number_value(props.get("Sort order"))),
         active=_checkbox(props, "Active", True),
         is_self=_checkbox(props, "Is self", False),

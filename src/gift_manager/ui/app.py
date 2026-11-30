@@ -21,10 +21,14 @@ from gift_manager.config import get_settings
 from gift_manager.domain.board import (
     archive_idea,
     board_ideas,
+    card_only_for_occasion,
     done_label,
+    gets_card,
+    is_card_sent,
     is_done,
     recipients_for_occasion,
     run_season_closes,
+    set_card_sent,
     set_done,
     set_purchased,
 )
@@ -39,11 +43,14 @@ from gift_manager.ui.view import (
     board_stats,
     card_header_html,
     card_meta,
+    card_row_html,
     header_countdown,
+    idea_peek,
     idea_subline,
     plural,
     stats_html,
     status_tag,
+    toggle_label,
 )
 
 NOTION_HUB_URL = "https://app.notion.com/p/425eab9e05398143a195c4548b6b5aaa"
@@ -301,33 +308,121 @@ def _add_idea_form(store: GiftStore, recipient: Person, ctx: dict) -> None:
             st.rerun()
 
 
+def _is_open(person_id: str) -> bool:
+    return person_id in st.session_state.setdefault("open_cards", set())
+
+
+def _set_open(person_id: str, is_open: bool) -> None:
+    cards: set[str] = st.session_state.setdefault("open_cards", set())
+    if is_open:
+        cards.add(person_id)
+    else:
+        cards.discard(person_id)
+
+
 def _recipient_card(recipient: Person, ideas: list[Idea], **ctx) -> None:
     occasion: Occasion = ctx["occasion"]
     year: int = ctx["year"]
     people_by_id: dict[str, Person] = ctx["people_by_id"]
     store: GiftStore = ctx["store"]
+    pid = recipient.person_id
     end = occasion_end_date(occasion=occasion, person=recipient, year=year)
     tag = status_tag(recipient, ideas, end=end, today=ctx["today"], year=year)
-    with st.container(border=True, key=f"card-{recipient.person_id}"):
-        with st.container(horizontal=True, wrap=False, vertical_alignment="center"):
-            st.markdown(card_header_html(recipient, tag), unsafe_allow_html=True, width="stretch")
+    with st.container(border=True, key=f"card-{pid}"):
+        # Line 1: avatar, name, status tag. Line 2: counts + Done (so they never collide).
+        st.markdown(card_header_html(recipient, tag), unsafe_allow_html=True)
+        meta = card_meta(recipient, ideas, occasion=occasion, year=year, people_by_id=people_by_id)
+        with st.container(
+            horizontal=True, wrap=False, vertical_alignment="center", key=f"meta-{pid}"
+        ):
+            st.markdown(
+                f'<div class="gm-meta">{html.escape(meta)}</div>',
+                unsafe_allow_html=True,
+                width="stretch",
+            )
+            if gets_card(recipient, occasion):
+                sent = is_card_sent(recipient, occasion, year)
+                card_tick = st.checkbox(
+                    "✉️ Card sent",
+                    value=sent,
+                    key=f"cardsent-{pid}-{occasion.occasion_id}-{year}",
+                    width="content",
+                )
+                if card_tick != sent:
+                    set_card_sent(store, recipient, occasion, year, card_tick)
+                    st.rerun()
             if not recipient.is_self and st.checkbox(
                 "Done",
                 value=False,
-                key=f"done-{recipient.person_id}-{occasion.occasion_id}-{year}",
+                key=f"done-{pid}-{occasion.occasion_id}-{year}",
                 width="content",
             ):
                 set_done(store, recipient, occasion, year, True)
                 st.rerun()
-        meta = card_meta(recipient, ideas, occasion=occasion, year=year, people_by_id=people_by_id)
-        st.markdown(f'<div class="gm-meta">{html.escape(meta)}</div>', unsafe_allow_html=True)
-        if ideas:
-            st.progress(sum(i.purchased for i in ideas) / len(ideas))
-        else:
-            st.markdown(":gray[_No ideas yet._]")
-        for idea in ideas:
-            _idea_row(idea, store=store, ctx=ctx)
+        st.progress(sum(i.purchased for i in ideas) / len(ideas) if ideas else 0.0)
+
+        is_open = _is_open(pid)
+        if not is_open:
+            st.markdown(
+                f'<div class="gm-peek">{html.escape(idea_peek(ideas))}</div>',
+                unsafe_allow_html=True,
+            )
+        n_bought = sum(i.purchased for i in ideas)
+        label = toggle_label(len(ideas) - n_bought, n_bought, is_open)
+        if st.button(label, key=f"toggle-{pid}", width="stretch"):
+            _set_open(pid, not is_open)
+            st.rerun()
+        if not is_open:
+            return
+        # Long lists scroll inside the card; the add box stays below the list.
+        rows = st.container(height=360, border=False) if len(ideas) > 6 else st.container()
+        with rows:
+            if not ideas:
+                st.markdown(":gray[_No ideas yet._]")
+            for idea in ideas:
+                _idea_row(idea, store=store, ctx=ctx)
         _add_idea_form(store, recipient, ctx)
+
+
+def _card_only_section(card_people: list[Person], ctx: dict) -> None:
+    occasion: Occasion = ctx["occasion"]
+    year: int = ctx["year"]
+    sent_n = sum(is_card_sent(p, occasion, year) for p in card_people)
+    st.markdown(
+        f'<div class="gm-cards-h">✉️ Card only<span>{sent_n} of {len(card_people)} sent · '
+        "tick when the card is in the mail</span></div>",
+        unsafe_allow_html=True,
+    )
+    with st.container(border=True, key="cardlist"):
+        for person in card_people:
+            sent = is_card_sent(person, occasion, year)
+            when = ""
+            if occasion.date_source == "person_birthday":
+                end = occasion_end_date(occasion=occasion, person=person, year=year)
+                when = f"{end:%b %-d}" if end else "no birthday set"
+            everyone = ctx["all_people_by_id"]
+            members = ", ".join(everyone[m].name for m in person.member_ids if m in everyone)
+            with st.container(
+                horizontal=True,
+                wrap=False,
+                vertical_alignment="center",
+                key=f"cardrow-{person.person_id}",
+            ):
+                ticked = st.checkbox(
+                    "Sent",
+                    value=sent,
+                    key=f"sent-{person.person_id}-{occasion.occasion_id}-{year}",
+                    label_visibility="collapsed",
+                    width="content",
+                )
+                st.markdown(
+                    card_row_html(person, sent=sent, when=when, members=members),
+                    unsafe_allow_html=True,
+                    width="stretch",
+                )
+            if ticked != sent:
+                set_card_sent(ctx["store"], person, occasion, year, ticked)
+                st.rerun()
 
 
 def _done_section(done: list[Person], grouped: dict[str, list[Idea]], ctx: dict) -> None:
@@ -436,10 +531,15 @@ def board_page() -> None:
         )
     done = [r for r in recipients if not r.is_self and is_done(r, occasion, year)]
     active = [r for r in recipients if r not in done]
-    st.markdown(
-        stats_html(board_stats(recipients, grouped, done_ids={p.person_id for p in done})),
-        unsafe_allow_html=True,
+    card_people = card_only_for_occasion(people, occasion)
+    stats = board_stats(recipients, grouped, done_ids={p.person_id for p in done})
+    card_tracked = card_people + [r for r in recipients if gets_card(r, occasion)]
+    stats = replace(
+        stats,
+        cards_sent=sum(is_card_sent(p, occasion, year) for p in card_tracked),
+        cards_total=len(card_tracked),
     )
+    st.markdown(stats_html(stats), unsafe_allow_html=True)
 
     if not recipients:
         st.info(
@@ -456,13 +556,24 @@ def board_page() -> None:
         "people_by_id": {p.person_id: p for p in people},
         "askable": [p for p in people if p.askable_for_wish_list],
         "occ_names": {o.occasion_id: o.name for o in occasions},
+        "all_people_by_id": {p.person_id: p for p in store.list_people(active_only=False)},
     }
+    with st.container(horizontal=True, key="cardtools"):
+        if st.button("Expand all", width="content"):
+            st.session_state["open_cards"] = {r.person_id for r in active}
+            st.rerun()
+        if st.button("Collapse all", width="content"):
+            st.session_state["open_cards"] = set()
+            st.session_state.pop("editing", None)
+            st.rerun()
     # One st.columns row per pair, so phones (where columns stack) keep the same order.
     for start in range(0, len(active), 2):
         cols = st.columns(2, gap="medium")
         for col, recipient in zip(cols, active[start : start + 2], strict=False):
             with col:
                 _recipient_card(recipient, grouped.get(recipient.person_id, []), **ctx)
+    if card_people:
+        _card_only_section(card_people, ctx)
     if done:
         _done_section(done, grouped, ctx)
 

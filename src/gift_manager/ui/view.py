@@ -28,6 +28,7 @@ CSS = """
   .gm-tag.orange { background: #fbe4da; color: #b4532a; }
   .gm-tag.gray { background: #eef2fa; color: #5d6e93; }
   .gm-meta { color: #5d6e93; font-size: 13px; margin: 0 0 4px 44px; }
+  .gm-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gm-stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 18px; }
   .gm-stat { background: #fff; border: 1px solid #bccdee; border-radius: 12px;
     padding: 10px 16px; min-width: 130px; flex: 1 1 130px; max-width: 170px; }
@@ -48,6 +49,23 @@ CSS = """
   [class*="st-key-card-"] [data-testid="stExpander"] summary {
     padding: 0 0 2px; font-size: 13px; color: #5d6e93;
   }
+  .gm-peek { color: #5d6e93; font-size: 13px; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; margin: 2px 0 2px; }
+  [class*="st-key-toggle-"] button { background: #e1e9fb; border-color: #e1e9fb; color: #3461c1;
+    font-weight: 600; justify-content: flex-start; }
+  [class*="st-key-toggle-"] button p { font-weight: 600; }
+  [class*="st-key-meta-"] .gm-meta { margin-top: 0; margin-bottom: 0; }
+  [class*="st-key-meta-"] { margin-top: -0.7rem; }
+  [class*="st-key-meta-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+  .gm-cards-h { margin: 22px 0 6px; font-size: 20px; font-weight: 700; color: #1e2f55; }
+  .gm-cards-h span { font-size: 13px; font-weight: 400; color: #5d6e93; margin-left: 8px; }
+  .st-key-cardlist { background: #ffffff; border-radius: 12px; }
+  [class*="st-key-cardrow-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+  [class*="st-key-cardrow-"] { border-bottom: 1px dashed #ccd9f3; padding-bottom: 6px; }
+  [class*="st-key-cardrow-"]:last-child { border-bottom: none; }
+  .gm-cardname { font-weight: 600; color: #1e2f55; }
+  .gm-cardname.sent { text-decoration: line-through; color: #5d6e93; font-weight: 400; }
+  .gm-cardsub { color: #5d6e93; font-size: 13px; margin-left: 10px; }
   .gm-done-h { margin: 22px 0 4px; font-size: 13px; text-transform: uppercase;
     letter-spacing: .05em; color: #3b4f80; font-weight: 700; }
   [class*="st-key-donerow-"] { background: #ffffff; border-radius: 12px; }
@@ -76,6 +94,8 @@ class Stats:
     to_cover: int  # recipients other than yourself
     bought: int
     open_ideas: int
+    cards_sent: int = 0
+    cards_total: int = 0
 
 
 def plural(n: int, word: str) -> str:
@@ -185,11 +205,13 @@ def card_header_html(person: Person, tag: Tag) -> str:
 
 def stats_html(stats: Stats) -> str:
     tiles = [
-        (str(stats.recipients), "recipients" if stats.recipients != 1 else "recipient"),
+        (str(stats.recipients), "gift recipients" if stats.recipients != 1 else "gift recipient"),
         (f"{stats.covered} / {stats.to_cover}", "covered or done"),
         (str(stats.bought), "gifts bought" if stats.bought != 1 else "gift bought"),
         (str(stats.open_ideas), "ideas still open" if stats.open_ideas != 1 else "idea still open"),
     ]
+    if stats.cards_total:
+        tiles.append((f"{stats.cards_sent} / {stats.cards_total}", "cards sent"))
     body = "".join(f'<div class="gm-stat"><b>{v}</b><span>{k}</span></div>' for v, k in tiles)
     return f'<div class="gm-stats">{body}</div>'
 
@@ -210,3 +232,42 @@ def idea_subline(idea: Idea, people_by_id: dict[str, Person]) -> str:
     if idea.notes:
         parts.append(idea.notes)
     return " · ".join(parts)
+
+
+def idea_peek(ideas: list[Idea], limit: int = 3) -> str:
+    """One-line preview of open ideas for a collapsed card."""
+    open_titles = [i.title for i in ideas if not i.purchased]
+    if not ideas:
+        return "No ideas yet."
+    if not open_titles:
+        return "Everything here is bought."
+    more = " · …" if len(open_titles) > limit else ""
+    return " · ".join(open_titles[:limit]) + more
+
+
+def toggle_label(n_open: int, n_bought: int, is_open: bool) -> str:
+    """Matches the card's "N bought · M ideas" counts, e.g. "Show 12 ideas + 4 bought ▾"."""
+    if n_open == 0 and n_bought == 0:
+        return "Hide ▴" if is_open else "Add ideas ▾"
+    parts = [plural(n_open, "idea")] if n_open else []
+    if n_bought:
+        parts.append(f"{n_bought} bought")
+    verb, arrow = ("Hide", "▴") if is_open else ("Show", "▾")
+    return f"{verb} {' + '.join(parts)} {arrow}"
+
+
+def card_row_html(person: Person, *, sent: bool, when: str, members: str) -> str:
+    cls = "gm-cardname sent" if sent else "gm-cardname"
+    sub = " · ".join(x for x in (f"Group · {members}" if members else "", when) if x)
+    tag = (
+        '<span class="gm-tag blue">Sent</span>'
+        if sent
+        else '<span class="gm-tag orange">To send</span>'
+    )
+    return (
+        '<div style="display:flex;align-items:center;gap:6px">'
+        '<span style="color:#9fb4df">✉</span> '
+        f'<span class="{cls}">{html.escape(person.name)}</span>'
+        f'<span class="gm-cardsub">{html.escape(sub)}</span>'
+        f'<span style="flex:1"></span>{tag}</div>'
+    )

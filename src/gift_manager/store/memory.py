@@ -72,7 +72,14 @@ def demo_store(today: date) -> MemoryGiftStore:
     people = [
         Person("p-self", "Me", date(1990, 3, 3), ("occ-xmas", "occ-bday"), 0, is_self=True),
         Person("p-sam", "Sam", date(1989, 7, 12), ("occ-xmas", "occ-bday", "occ-val"), 1),
-        Person("p-mom", "Mom", date(1960, 12, 30), ("occ-xmas", "occ-bday"), 2),
+        Person(
+            "p-mom",
+            "Mom",
+            date(1960, 12, 30),
+            ("occ-xmas", "occ-bday"),
+            2,
+            card_occasion_ids=("occ-xmas", "occ-bday"),
+        ),
         Person(
             "p-dad",
             "Dad",
@@ -89,6 +96,46 @@ def demo_store(today: date) -> MemoryGiftStore:
             4,
             is_group=True,
             member_ids=("p-mom", "p-dad"),
+        ),
+    ]
+    people += [
+        Person(
+            "p-linda",
+            "Aunt Linda",
+            None,
+            (),
+            10,
+            card_occasion_ids=("occ-xmas",),
+            done_for=(f"Christmas {y} card",),
+        ),
+        Person(
+            "p-rick",
+            "Uncle Rick",
+            date(1962, 12, 28),
+            (),
+            11,
+            card_occasion_ids=("occ-xmas", "occ-bday"),
+        ),
+        Person("p-patel", "Mrs. Patel", None, (), 12, card_occasion_ids=("occ-xmas",)),
+        Person(
+            "p-millers",
+            "The Millers",
+            None,
+            (),
+            14,
+            card_occasion_ids=("occ-xmas",),
+            is_group=True,
+            member_ids=("p-mill-tom", "p-mill-ann"),
+        ),
+        Person("p-mill-tom", "Tom", None, (), 20, active=False),
+        Person("p-mill-ann", "Ann", None, (), 21, active=False),
+        Person(
+            "p-emma",
+            "Cousin Emma",
+            date(1995, 12, 12),
+            ("occ-xmas",),
+            13,
+            card_occasion_ids=("occ-bday",),
         ),
     ]
     ideas = [
