@@ -54,6 +54,14 @@ def card_only_for_occasion(people: list[Person], occasion: Occasion) -> list[Per
     return _sort_for_occasion(rows, occasion)
 
 
+def shows_ask_from(recipient: Person, people: list[Person]) -> bool:
+    """ "Ask from" is for your own wish list: only on you and on groups you're in."""
+    if recipient.is_self:
+        return True
+    self_ids = {p.person_id for p in people if p.is_self}
+    return recipient.is_group and bool(self_ids.intersection(recipient.member_ids))
+
+
 def done_label(occasion: Occasion, year: int) -> str:
     return f"{occasion.name} {year}"
 
