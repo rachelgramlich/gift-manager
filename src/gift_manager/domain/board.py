@@ -54,6 +54,20 @@ def card_only_for_occasion(people: list[Person], occasion: Occasion) -> list[Per
     return _sort_for_occasion(rows, occasion)
 
 
+def askable_people(people: list[Person]) -> list[Person]:
+    """Who an idea's "Ask from" can name: you, and groups that include you.
+
+    Still respects each person's "Askable for wish list" checkbox.
+    """
+    self_ids = {p.person_id for p in people if p.is_self}
+    return [
+        p
+        for p in people
+        if p.askable_for_wish_list
+        and (p.is_self or (p.is_group and self_ids.intersection(p.member_ids)))
+    ]
+
+
 def done_label(occasion: Occasion, year: int) -> str:
     return f"{occasion.name} {year}"
 

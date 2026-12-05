@@ -20,6 +20,7 @@ if str(_SRC) not in sys.path:
 from gift_manager.config import get_settings
 from gift_manager.domain.board import (
     archive_idea,
+    askable_people,
     board_ideas,
     card_only_for_occasion,
     done_label,
@@ -137,6 +138,12 @@ def _sidebar(
                         st.success(f"Thanks! [View issue]({url})")
                     except Exception as exc:  # noqa: BLE001
                         st.error(f"Couldn't send feedback: {exc}")
+        else:
+            st.link_button(
+                "Send feedback ↗",
+                f"https://github.com/{settings.github_feedback_repository}/issues/new?labels=feedback",
+                use_container_width=True,
+            )
         st.caption(f"Today: {today:%a %b %-d, %Y} · {settings.timezone}")
         if settings.require_auth and st.user.is_logged_in:
             st.caption(f"Signed in as {st.user.get('email', '')}")
@@ -554,7 +561,7 @@ def board_page() -> None:
         "people": people,
         "occasions": occasions,
         "people_by_id": {p.person_id: p for p in people},
-        "askable": [p for p in people if p.askable_for_wish_list],
+        "askable": askable_people(people),
         "occ_names": {o.occasion_id: o.name for o in occasions},
         "all_people_by_id": {p.person_id: p for p in store.list_people(active_only=False)},
     }
