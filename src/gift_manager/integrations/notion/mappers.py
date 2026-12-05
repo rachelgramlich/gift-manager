@@ -73,6 +73,8 @@ def page_to_idea(page: dict[str, Any]) -> Idea:
         year=_int_or_none(nc.number_value(props.get("Year"))),
         notes=nc.plain_text(props.get("Notes")),
         added_year=int(created[:4]) if created[:4].isdigit() else None,
+        added_at=created,
+        price=nc.number_value(props.get("Price")),
         notion_url=str(page.get("url") or ""),
         link=nc.url_value(props.get("Link")),
         ask_from_person_ids=tuple(nc.relation_ids(props.get("Ask from"))),
@@ -108,6 +110,7 @@ def idea_to_properties(idea: Idea) -> dict[str, Any]:
         "Year": nc.number_or_clear(idea.year),
         "Notes": nc.rich_text_value(idea.notes),
         "Link": nc.url_prop(idea.link),
+        "Price": nc.number_or_clear(idea.price),
         "Ask from": nc.relation_prop(list(idea.ask_from_person_ids)),
     }
 

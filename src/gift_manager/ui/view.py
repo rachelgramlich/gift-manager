@@ -223,6 +223,8 @@ def idea_subline(idea: Idea, people_by_id: dict[str, Person]) -> str:
         parts.append("Bought")
     if idea.link:
         parts.append(f"[link ↗]({idea.link})")
+    if idea.price is not None:
+        parts.append(f"${idea.price:,.2f}")
     if idea.ask_from_person_ids:
         names = ", ".join(
             people_by_id[p].name for p in idea.ask_from_person_ids if p in people_by_id

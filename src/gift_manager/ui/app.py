@@ -35,6 +35,7 @@ from gift_manager.domain.board import (
 from gift_manager.domain.season import occasion_end_date
 from gift_manager.feedback import feedback_enabled, submit_feedback
 from gift_manager.models import Idea, Occasion, Person
+from gift_manager.pricing import fetch_price
 from gift_manager.store.base import GiftStore
 from gift_manager.store.factory import get_store
 from gift_manager.ui.auth import require_login
@@ -201,6 +202,16 @@ def _detail_fields(
     return link.strip(), ask, occ, notes.strip()
 
 
+def _price_for(link: str, idea: Idea | None) -> float | None:
+    """Price for a gift's link: kept if the link is unchanged, looked up when it's new."""
+    if not link:
+        return None
+    if idea and idea.link == link and idea.price is not None:
+        return idea.price
+    with st.spinner("Looking up the price…"):
+        return fetch_price(link)
+
+
 def _edit_panel(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
     key = f"edit-{idea.idea_id}"
     with st.container(border=True, key=f"panel-{idea.idea_id}"), st.form(key, border=False):
@@ -230,6 +241,7 @@ def _edit_panel(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
                 idea,
                 title=title.strip(),
                 link=link,
+                price=_price_for(link, idea),
                 ask_from_person_ids=tuple(ask),
                 occasion_id=occ,
                 year=year,
@@ -300,6 +312,7 @@ def _add_idea_form(store: GiftStore, recipient: Person, ctx: dict) -> None:
                     title=title.strip(),
                     recipient_id=recipient.person_id,
                     link=link,
+                    price=_price_for(link, None),
                     ask_from_person_ids=tuple(ask),
                     occasion_id=occ,
                     notes=notes,

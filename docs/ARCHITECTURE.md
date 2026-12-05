@@ -63,7 +63,7 @@ list below the gift cards. In both → normal gift card with a "✉️ Card sent
 
 ### `[GLM] Ideas`
 Gift idea (title) · Gifts for (relation → People, first one used) · Purchased (checkbox) ·
-Occasion (relation) · Year (number) · Link (url) · Ask from (relation → People: who you could
+Occasion (relation) · Year (number) · Link (url) · Price (number, filled from the link) · Ask from (relation → People: who you could
 suggest it to) · Notes. Occasion/Year are stamped when purchased; an open idea may also be
 pre-tagged with an Occasion, and then shows only on that board.
 
