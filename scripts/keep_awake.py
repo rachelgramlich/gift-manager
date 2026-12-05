@@ -15,7 +15,8 @@ Usage: uv run scripts/keep_awake.py https://<app>.streamlit.app [https://<app2>.
 
 import sys
 
-from playwright.sync_api import Browser, Page, sync_playwright
+from playwright.sync_api import Browser, Locator, Page, sync_playwright
+from playwright.sync_api import Error as PlaywrightError
 
 WAKE_BUTTON = "Yes, get this app back up!"
 # How long to stay on the page so the app's session registers as a visit.
@@ -24,7 +25,7 @@ STAY_MS = 30_000
 WAKE_MS = 120_000
 
 
-def find_wake_button(page: Page):
+def find_wake_button(page: Page) -> Locator | None:
     """Return the wake button if it is on the page or in any of its frames, else None."""
     for frame in page.frames:
         button = frame.get_by_role("button", name=WAKE_BUTTON)
@@ -67,7 +68,7 @@ def main() -> None:
         for url in urls:
             try:
                 print(f"{url}: {visit(browser, url)}", flush=True)
-            except Exception as exc:  # noqa: BLE001 - report and move on to the next app
+            except (PlaywrightError, RuntimeError) as exc:
                 print(f"{url}: FAILED: {exc}", flush=True)
                 failed.append(url)
         browser.close()
