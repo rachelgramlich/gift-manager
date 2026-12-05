@@ -36,7 +36,7 @@ from gift_manager.domain.board import (
 from gift_manager.domain.season import occasion_end_date
 from gift_manager.feedback import feedback_enabled, submit_feedback
 from gift_manager.models import Idea, Occasion, Person
-from gift_manager.pricing import fetch_price
+from gift_manager.pricing import resolve_price
 from gift_manager.store.base import GiftStore
 from gift_manager.store.factory import get_store
 from gift_manager.ui.auth import require_login
@@ -185,8 +185,8 @@ def _detail_fields(
     occasions: list[Occasion],
     askable: list[Person],
     show_ask: bool = True,
-) -> tuple[str, list[str], str | None, str]:
-    """Link / Ask from / Occasion / Notes, two per row (stacks on phones)."""
+) -> tuple[str, list[str], str | None, str, str]:
+    """Link / Ask from / Occasion / Notes / Price, two per row (stacks on phones)."""
     row1 = st.columns(2)
     with row1[0]:
         link = st.text_input(
@@ -213,24 +213,31 @@ def _detail_fields(
             key=f"{key}-notes",
             placeholder="Anything else (optional)",
         )
-    return link.strip(), ask, occ, notes.strip()
+    with st.columns(2)[0]:
+        price = st.text_input(
+            "Price",
+            value=f"{idea.price:,.0f}" if idea and idea.price is not None else "",
+            key=f"{key}-price",
+            placeholder="Filled in from the link, or type one",
+        )
+    return link.strip(), ask, occ, notes.strip(), price
 
 
-def _price_for(link: str, idea: Idea | None) -> float | None:
-    """Price for a gift's link: kept if the link is unchanged, looked up when it's new."""
-    if not link:
-        return None
-    if idea and idea.link == link and idea.price is not None:
-        return idea.price
+def _price_for(link: str, idea: Idea | None, typed: str = "") -> float | None:
     with st.spinner("Looking up the price…"):
-        return fetch_price(link)
+        return resolve_price(
+            link,
+            old_link=idea.link if idea else "",
+            old_price=idea.price if idea else None,
+            typed=typed,
+        )
 
 
 def _edit_panel(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
     key = f"edit-{idea.idea_id}"
     with st.container(border=True, key=f"panel-{idea.idea_id}"), st.form(key, border=False):
         title = st.text_input("Gift idea", value=idea.title, key=f"{key}-title")
-        link, ask, occ, notes = _detail_fields(
+        link, ask, occ, notes, price_in = _detail_fields(
             key,
             idea=idea,
             occasions=ctx["occasions"],
@@ -259,7 +266,7 @@ def _edit_panel(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
                 idea,
                 title=title.strip(),
                 link=link,
-                price=_price_for(link, idea),
+                price=_price_for(link, idea, price_in),
                 ask_from_person_ids=tuple(ask),
                 occasion_id=occ,
                 year=year,
@@ -320,7 +327,7 @@ def _add_idea_form(store: GiftStore, recipient: Person, ctx: dict) -> None:
             )
             submitted = st.form_submit_button("Add", type="primary", width="content")
         with st.expander("＋ More details"):
-            link, ask, occ, notes = _detail_fields(
+            link, ask, occ, notes, price_in = _detail_fields(
                 f"add-{recipient.person_id}",
                 idea=None,
                 occasions=ctx["occasions"],
@@ -334,7 +341,7 @@ def _add_idea_form(store: GiftStore, recipient: Person, ctx: dict) -> None:
                     title=title.strip(),
                     recipient_id=recipient.person_id,
                     link=link,
-                    price=_price_for(link, None),
+                    price=_price_for(link, None, price_in),
                     ask_from_person_ids=tuple(ask),
                     occasion_id=occ,
                     notes=notes,

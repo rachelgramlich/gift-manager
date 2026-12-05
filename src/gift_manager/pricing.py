@@ -127,3 +127,23 @@ def fetch_price(url: str) -> float | None:
         return float(round(price)) if price is not None else None
     except requests.RequestException:
         return None
+
+
+def resolve_price(
+    link: str,
+    *,
+    old_link: str = "",
+    old_price: float | None = None,
+    typed: str = "",
+    lookup=fetch_price,
+) -> float | None:
+    """Price to save: one typed in the form wins; else keep it if the link is unchanged;
+    else look it up from the link. Always whole dollars."""
+    manual = parse_amount(typed)
+    if manual is not None and (old_price is None or round(manual) != round(old_price)):
+        return float(round(manual))
+    if not link:
+        return float(round(manual)) if manual is not None else None
+    if link == old_link and old_price is not None:
+        return old_price
+    return lookup(link)
