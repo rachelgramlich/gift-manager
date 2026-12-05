@@ -39,3 +39,4 @@ jobs:
           uv run scripts/keep_awake.py
           https://gift-manager.streamlit.app
           https://grocerymanager.streamlit.app
+          https://maintenance-manager.streamlit.app
