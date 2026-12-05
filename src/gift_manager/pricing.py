@@ -114,7 +114,7 @@ def price_from_html(html: str) -> float | None:
 
 
 def fetch_price(url: str) -> float | None:
-    """Price on the page at `url`, or None (blocked, no price, not a product page, timeout)."""
+    """Price at `url` rounded to whole dollars, or None (blocked, no price, timeout)."""
     url = url.strip()
     if not url or not _public_http_url(url):
         return None
@@ -123,6 +123,7 @@ def fetch_price(url: str) -> float | None:
         if resp.status_code >= 400 or not _public_http_url(resp.url):
             return None
         body = resp.raw.read(_MAX_BYTES, decode_content=True)
-        return price_from_html(body.decode(resp.encoding or "utf-8", errors="replace"))
+        price = price_from_html(body.decode(resp.encoding or "utf-8", errors="replace"))
+        return float(round(price)) if price is not None else None
     except requests.RequestException:
         return None
