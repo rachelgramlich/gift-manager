@@ -1,7 +1,7 @@
-name: Keep app awake
+name: Keep apps awake
 
-# Streamlit Community Cloud puts the app to sleep after 12 hours with no visitors.
-# This visits it in a headless browser every 6 hours (twice per sleep window, so one
+# Streamlit Community Cloud puts an app to sleep after 12 hours with no visitors.
+# This visits each app below in a headless browser every 6 hours (twice per sleep window, so one
 # late or skipped scheduled run doesn't matter). A plain curl ping doesn't count as a
 # visit; see scripts/keep_awake.py for why.
 on:
@@ -17,13 +17,10 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  APP_URL: https://APP-URL-GOES-HERE.streamlit.app
-
 jobs:
   visit:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,5 +33,9 @@ jobs:
       - name: Install Chromium
         run: uvx --from playwright==1.65.3 playwright install --with-deps chromium
 
-      - name: Visit the app
-        run: uv run scripts/keep_awake.py "$APP_URL"
+      # One line per app. Add or remove apps here.
+      - name: Visit the apps
+        run: >-
+          uv run scripts/keep_awake.py
+          https://gift-manager.streamlit.app
+          https://grocerymanager.streamlit.app
