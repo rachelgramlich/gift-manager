@@ -102,6 +102,7 @@ PAGES = {
                 "Occasion": _rel("o1"),
                 "Year": _num(2026),
                 "Link": {"type": "url", "url": "https://x.test"},
+                "Price": _num(24.5),
                 "Notes": _text("n"),
                 "Ask from": _rel("p2"),
             },
@@ -136,7 +137,7 @@ PAGES = {
 }
 
 
-DETAIL_COLS = ["Link", "Ask from", "Notes", "Gifts for", "Occasion", "Year", "Purchased"]
+DETAIL_COLS = ["Link", "Price", "Ask from", "Notes", "Gifts for", "Occasion", "Year", "Purchased"]
 COLUMNS = {
     "idea-ds": ["Gift idea", *DETAIL_COLS],
     "arch-ds": ["Name", "Given on", "What", "From", *DETAIL_COLS],
@@ -202,7 +203,9 @@ def test_reads_ideas_and_filters(fake) -> None:
         "https://x.test",
     )
     assert pan.ask_from_person_ids == ("p2",) and pan.added_year == 2026
+    assert pan.price == 24.5 and pan.added_at.startswith("2026")
     assert book.occasion_id is None and book.year is None and book.link == ""
+    assert book.price is None
     assert [i.title for i in store.list_ideas(occasion_id="o1", year=2026)] == ["Pan"]
 
 
@@ -225,6 +228,7 @@ def test_create_idea_sends_v2_properties(fake) -> None:
     assert props["Occasion"] == {"relation": []}
     assert props["Year"] == {"number": None}
     assert props["Link"] == {"url": None}
+    assert props["Price"] == {"number": None}
     assert props["Ask from"] == {"relation": [{"id": "p2"}]}
 
 

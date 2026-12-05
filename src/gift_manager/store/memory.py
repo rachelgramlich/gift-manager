@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 
 from gift_manager.models import ArchivedGift, Idea, Occasion, Person
 from gift_manager.store.base import GiftStore, filter_ideas
@@ -38,7 +38,11 @@ class MemoryGiftStore(GiftStore):
 
     def upsert_idea(self, idea: Idea) -> Idea:
         if not idea.idea_id:
-            idea = replace(idea, idea_id=uuid.uuid4().hex[:12])
+            idea = replace(
+                idea,
+                idea_id=uuid.uuid4().hex[:12],
+                added_at=idea.added_at or datetime.now(UTC).isoformat(),
+            )
         self.ideas[idea.idea_id] = idea
         return idea
 

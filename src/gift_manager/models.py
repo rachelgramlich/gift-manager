@@ -47,6 +47,8 @@ class Idea:
     notes: str = ""
     ask_from_person_ids: tuple[str, ...] = ()
     added_year: int | None = None
+    added_at: str = ""  # ISO created time, used to list newest first
+    price: float | None = None  # looked up from the link
     notion_url: str = ""
 
 

@@ -202,6 +202,20 @@ def test_card_sent_tag_is_separate_from_done() -> None:
     assert mom.done_for == ("Christmas 2026",)
 
 
+def test_ideas_newest_added_first_within_open_and_bought() -> None:
+    def idea(i: str, at: str, bought: bool = False) -> Idea:
+        return Idea(i, i, "ann", purchased=bought, added_at=at)
+
+    ideas = [
+        idea("old", "2026-01-01T00:00:00Z"),
+        idea("new", "2026-06-01T00:00:00Z"),
+        idea("b-old", "2026-02-01T00:00:00Z", True),
+        idea("b-new", "2026-03-01T00:00:00Z", True),
+    ]
+    rows = board_ideas(ideas, occasion_id="x", year=2026)["ann"]
+    assert [i.idea_id for i in rows] == ["new", "old", "b-new", "b-old"]
+
+
 def test_ask_from_only_shows_on_me_and_my_groups() -> None:
     me = Person("me", "Me", is_self=True)
     other = Person("o", "Other")

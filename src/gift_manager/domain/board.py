@@ -117,7 +117,10 @@ def board_ideas(ideas: list[Idea], *, occasion_id: str, year: int) -> dict[str, 
             continue
         grouped[idea.recipient_id].append(idea)
     for rows in grouped.values():
-        rows.sort(key=lambda i: (i.purchased, i.title.lower()))
+        # Open first, then bought; newest added first within each (no timestamp: by title).
+        rows.sort(key=lambda i: i.title.lower())
+        rows.sort(key=lambda i: i.added_at, reverse=True)
+        rows.sort(key=lambda i: i.purchased)
     return dict(grouped)
 
 
