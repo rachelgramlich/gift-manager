@@ -9,6 +9,7 @@ from gift_manager.domain.board import (
     recipients_for_occasion,
     run_season_closes,
     set_purchased,
+    shows_ask_from,
 )
 from gift_manager.models import Idea, Occasion, Person
 from gift_manager.store.memory import MemoryGiftStore, demo_store
@@ -213,3 +214,12 @@ def test_ideas_newest_added_first_within_open_and_bought() -> None:
     ]
     rows = board_ideas(ideas, occasion_id="x", year=2026)["ann"]
     assert [i.idea_id for i in rows] == ["new", "old", "b-new", "b-old"]
+
+
+def test_ask_from_only_shows_on_me_and_my_groups() -> None:
+    me = Person("me", "Me", is_self=True)
+    other = Person("o", "Other")
+    mine = Person("g1", "Family", is_group=True, member_ids=("me", "o"))
+    theirs = Person("g2", "Friends", is_group=True, member_ids=("o",))
+    people = [me, other, mine, theirs]
+    assert [shows_ask_from(p, people) for p in people] == [True, False, True, False]
