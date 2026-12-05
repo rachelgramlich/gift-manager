@@ -416,13 +416,12 @@ def _recipient_card(recipient: Person, ideas: list[Idea], **ctx) -> None:
             st.rerun()
         if not is_open:
             return
-        # Long lists scroll inside the card; the add box stays below the list.
-        rows = st.container(height=360, border=False) if len(ideas) > 6 else st.container()
-        with rows:
-            if not ideas:
-                st.markdown(":gray[_No ideas yet._]")
-            for idea in ideas:
-                _idea_row(idea, store=store, ctx=ctx)
+        # Show every row in full. A fixed-height scroll box here cut rows off at its top
+        # and bottom edges on phones; the toggle above collapses long lists instead.
+        if not ideas:
+            st.markdown(":gray[_No ideas yet._]")
+        for idea in ideas:
+            _idea_row(idea, store=store, ctx=ctx)
         _add_idea_form(store, recipient, ctx)
 
 

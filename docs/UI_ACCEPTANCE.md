@@ -16,7 +16,7 @@ Use after a UI change. Compare **approved** file in `docs/images/` (see [ARCHITE
 - [x] Done checkbox per person (not on your own list); Done section at the bottom with Undo
 - [x] Card header on two lines (name + tag; counts + Done) so nothing overlaps
 - [x] Cards collapsed by default with a one-line peek; "Show/Hide N ideas"; Expand all / Collapse all
-- [x] Open card: lists over 6 ideas scroll inside the card; add box below the list
+- [x] Open card: every idea row shows in full (no inner scroll box, which clipped rows on phones); add box below the list
 - [x] "✉️ Card only" list (N of M sent) below gift cards: checkbox, name, group members, Sent/To send; date + date order on Birthday
 - [x] "✉️ Card sent" tick beside Done on gift cards whose Card occasions include this occasion; "cards sent" stat
 - [x] Year defaults to the next time the occasion comes around
