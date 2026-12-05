@@ -20,7 +20,6 @@ if str(_SRC) not in sys.path:
 from gift_manager.config import get_settings
 from gift_manager.domain.board import (
     archive_idea,
-    askable_people,
     board_ideas,
     card_only_for_occasion,
     done_label,
@@ -32,6 +31,7 @@ from gift_manager.domain.board import (
     set_card_sent,
     set_done,
     set_purchased,
+    shows_ask_from,
 )
 from gift_manager.domain.season import occasion_end_date
 from gift_manager.feedback import feedback_enabled, submit_feedback
@@ -178,7 +178,12 @@ def _person_picker(label: str, people: list[Person], current: tuple[str, ...], k
 
 
 def _detail_fields(
-    key: str, *, idea: Idea | None, occasions: list[Occasion], askable: list[Person]
+    key: str,
+    *,
+    idea: Idea | None,
+    occasions: list[Occasion],
+    askable: list[Person],
+    show_ask: bool = True,
 ) -> tuple[str, list[str], str | None, str]:
     """Link / Ask from / Occasion / Notes, two per row (stacks on phones)."""
     row1 = st.columns(2)
@@ -189,10 +194,12 @@ def _detail_fields(
             key=f"{key}-link",
             placeholder="Where to buy it (https://…)",
         )
-    with row1[1]:
-        ask = _person_picker(
-            "Ask from", askable, idea.ask_from_person_ids if idea else (), f"{key}-ask"
-        )
+    ask: list[str] = list(idea.ask_from_person_ids) if idea else []
+    if show_ask:
+        with row1[1]:
+            ask = _person_picker(
+                "Ask from", askable, idea.ask_from_person_ids if idea else (), f"{key}-ask"
+            )
     row2 = st.columns(2)
     with row2[0]:
         occ = _occasion_picker(
@@ -213,7 +220,11 @@ def _edit_panel(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
     with st.container(border=True, key=f"panel-{idea.idea_id}"), st.form(key, border=False):
         title = st.text_input("Gift idea", value=idea.title, key=f"{key}-title")
         link, ask, occ, notes = _detail_fields(
-            key, idea=idea, occasions=ctx["occasions"], askable=ctx["askable"]
+            key,
+            idea=idea,
+            occasions=ctx["occasions"],
+            askable=ctx["askable"],
+            show_ask=ctx["show_ask"].get(idea.recipient_id, False),
         )
         with st.container(horizontal=True, horizontal_alignment="right"):
             archive = st.form_submit_button("Archive", width="content")
@@ -298,7 +309,11 @@ def _add_idea_form(store: GiftStore, recipient: Person, ctx: dict) -> None:
             submitted = st.form_submit_button("Add", type="primary", width="content")
         with st.expander("＋ More details"):
             link, ask, occ, notes = _detail_fields(
-                f"add-{recipient.person_id}", idea=None, occasions=ctx["occasions"], askable=askable
+                f"add-{recipient.person_id}",
+                idea=None,
+                occasions=ctx["occasions"],
+                askable=askable,
+                show_ask=shows_ask_from(recipient, ctx["people"]),
             )
         if submitted and title.strip():
             store.upsert_idea(
@@ -561,7 +576,8 @@ def board_page() -> None:
         "people": people,
         "occasions": occasions,
         "people_by_id": {p.person_id: p for p in people},
-        "askable": askable_people(people),
+        "askable": [p for p in people if p.askable_for_wish_list],
+        "show_ask": {p.person_id: shows_ask_from(p, people) for p in people},
         "occ_names": {o.occasion_id: o.name for o in occasions},
         "all_people_by_id": {p.person_id: p for p in store.list_people(active_only=False)},
     }

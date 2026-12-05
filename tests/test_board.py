@@ -4,12 +4,12 @@ from datetime import date
 
 from gift_manager.domain.board import (
     archive_idea,
-    askable_people,
     board_ideas,
     plan_season_closes,
     recipients_for_occasion,
     run_season_closes,
     set_purchased,
+    shows_ask_from,
 )
 from gift_manager.models import Idea, Occasion, Person
 from gift_manager.store.memory import MemoryGiftStore, demo_store
@@ -202,11 +202,10 @@ def test_card_sent_tag_is_separate_from_done() -> None:
     assert mom.done_for == ("Christmas 2026",)
 
 
-def test_askable_people_is_me_and_groups_including_me() -> None:
+def test_ask_from_only_shows_on_me_and_my_groups() -> None:
     me = Person("me", "Me", is_self=True)
     other = Person("o", "Other")
     mine = Person("g1", "Family", is_group=True, member_ids=("me", "o"))
     theirs = Person("g2", "Friends", is_group=True, member_ids=("o",))
-    muted = Person("g3", "Muted", is_group=True, member_ids=("me",), askable_for_wish_list=False)
-    got = askable_people([me, other, mine, theirs, muted])
-    assert [p.person_id for p in got] == ["me", "g1"]
+    people = [me, other, mine, theirs]
+    assert [shows_ask_from(p, people) for p in people] == [True, False, True, False]
