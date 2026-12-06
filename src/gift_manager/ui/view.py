@@ -72,6 +72,12 @@ CSS = """
   .gm-tick { display: inline-grid; place-items: center; width: 20px; height: 20px;
     border-radius: 50%; background: #3461c1; color: #fff; font-size: 12px; margin-right: 4px; }
   [class*="st-key-panel-"] { background: #f4f7fe; }
+  /* Streamlit makes horizontal blocks scroll (overflow: auto). A gift with a second line
+     ran a few pixels past its row, so every such gift showed its own scrollbar. Rows here
+     size to their content instead, so none of them can scroll. */
+  [class*="st-key-card-"] [data-testid="stHorizontalBlock"],
+  [class*="st-key-cardrow-"], [class*="st-key-donerow-"] { overflow: visible !important; }
+  [class*="st-key-idearow-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
   @media (max-width: 640px) {
     .gm-stat { min-width: 0; flex: 1 1 40%; max-width: none; padding: 8px 12px; }
     .gm-stat b { font-size: 20px; }

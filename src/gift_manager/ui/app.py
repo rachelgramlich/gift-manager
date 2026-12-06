@@ -281,7 +281,13 @@ def _idea_row(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
     occasion: Occasion = ctx["occasion"]
     year: int = ctx["year"]
     # Horizontal container (not st.columns) so the row stays one line on phones.
-    with st.container(horizontal=True, wrap=False, vertical_alignment="top", gap="small"):
+    with st.container(
+        horizontal=True,
+        wrap=False,
+        vertical_alignment="top",
+        gap="small",
+        key=f"idearow-{idea.idea_id}",
+    ):
         bought = st.checkbox(
             "Purchased",
             value=idea.purchased,
