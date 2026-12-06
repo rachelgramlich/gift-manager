@@ -13,7 +13,7 @@ Use after a UI change. Compare **approved** file in `docs/images/` (see [ARCHITE
 - [x] Each idea row: purchased control, title, optional link, ask-from chip, notes, archive (one line on phones)
 - [x] Add idea per recipient, with "＋ More details" (Link, Ask from, Occasion, Notes)
 - [x] ✎ inline edit per idea: Gift idea, Link, Ask from, Occasion, Notes; Save / Cancel / Archive
-- [x] Done checkbox per person (not on your own list); Done section at the bottom with Undo
+- [x] Done checkbox per person (not on your own list); Done section at the bottom with Undo; each done person expands (same show/hide toggle) to show their gifts
 - [x] Card header on two lines (name + tag; counts + Done) so nothing overlaps
 - [x] Cards collapsed by default with a one-line peek; "Show/Hide N ideas"; Expand all / Collapse all
 - [x] Open card: every idea row shows in full (no inner scroll box, which clipped rows on phones); add box below the list

@@ -487,22 +487,32 @@ def _done_section(done: list[Person], grouped: dict[str, list[Idea]], ctx: dict)
         ideas = grouped.get(person.person_id, [])
         bought = sum(i.purchased for i in ideas)
         open_n = len(ideas) - bought
-        with st.container(
-            border=True,
-            key=f"donerow-{person.person_id}",
-            horizontal=True,
-            wrap=False,
-            vertical_alignment="center",
-        ):
-            st.markdown(
-                f'<span class="gm-tick">✓</span> <b>{html.escape(person.name)}</b> · '
-                f"{bought} bought · {plural(open_n, 'open idea')} kept for next time",
-                unsafe_allow_html=True,
-                width="stretch",
-            )
-            if st.button("Undo", key=f"undo-{person.person_id}", type="tertiary", width="content"):
-                set_done(ctx["store"], person, occasion, year, False)
+        pid = person.person_id
+        with st.container(border=True, key=f"donerow-{pid}"):
+            with st.container(
+                horizontal=True, wrap=False, vertical_alignment="center", key=f"donehead-{pid}"
+            ):
+                st.markdown(
+                    f'<span class="gm-tick">✓</span> <b>{html.escape(person.name)}</b> · '
+                    f"{bought} bought · {plural(open_n, 'open idea')} kept for next time",
+                    unsafe_allow_html=True,
+                    width="stretch",
+                )
+                if st.button("Undo", key=f"undo-{pid}", type="tertiary", width="content"):
+                    set_done(ctx["store"], person, occasion, year, False)
+                    st.rerun()
+            if not ideas:
+                continue
+            # Same show/hide toggle as the gift cards, so done people's gifts stay reachable.
+            is_open = _is_open(pid)
+            if st.button(
+                toggle_label(open_n, bought, is_open), key=f"toggle-{pid}", width="stretch"
+            ):
+                _set_open(pid, not is_open)
                 st.rerun()
+            if is_open:
+                for idea in ideas:
+                    _idea_row(idea, store=ctx["store"], ctx=ctx)
 
 
 HISTORY_PAGE = 20

@@ -76,8 +76,10 @@ CSS = """
      ran a few pixels past its row, so every such gift showed its own scrollbar. Rows here
      size to their content instead, so none of them can scroll. */
   [class*="st-key-card-"] [data-testid="stHorizontalBlock"],
+  [class*="st-key-donerow-"] [data-testid="stHorizontalBlock"],
   [class*="st-key-cardrow-"], [class*="st-key-donerow-"],
   [class*="st-key-histrow-"] { overflow: visible !important; }
+  [class*="st-key-donehead-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
   .st-key-histlist { background: #ffffff; border-radius: 12px; }
   [class*="st-key-histrow-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
   [class*="st-key-histrow-"] { border-bottom: 1px dashed #ccd9f3; padding-bottom: 6px; }
