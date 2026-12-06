@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from gift_manager.domain.season import occasion_end_date, season_is_open
-from gift_manager.models import Idea, Occasion, Person
+from gift_manager.models import ArchivedGift, Idea, Occasion, Person
 
 # Matches .streamlit/config.toml and the approved mockup.
 CSS = """
@@ -76,7 +76,14 @@ CSS = """
      ran a few pixels past its row, so every such gift showed its own scrollbar. Rows here
      size to their content instead, so none of them can scroll. */
   [class*="st-key-card-"] [data-testid="stHorizontalBlock"],
-  [class*="st-key-cardrow-"], [class*="st-key-donerow-"] { overflow: visible !important; }
+  [class*="st-key-cardrow-"], [class*="st-key-donerow-"],
+  [class*="st-key-histrow-"] { overflow: visible !important; }
+  .st-key-histlist { background: #ffffff; border-radius: 12px; }
+  [class*="st-key-histrow-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+  [class*="st-key-histrow-"] { border-bottom: 1px dashed #ccd9f3; padding-bottom: 6px; }
+  [class*="st-key-histrow-"]:last-child { border-bottom: none; }
+  .gm-hist-name { font-weight: 600; color: #1e2f55; overflow-wrap: anywhere; }
+  .gm-hist-sub { color: #5d6e93; font-size: 13px; overflow-wrap: anywhere; }
   [class*="st-key-idearow-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
   @media (max-width: 640px) {
     .gm-stat { min-width: 0; flex: 1 1 40%; max-width: none; padding: 8px 12px; }
@@ -278,4 +285,35 @@ def card_row_html(person: Person, *, sent: bool, when: str, members: str) -> str
         f'<span class="{cls}">{html.escape(person.name)}</span>'
         f'<span class="gm-cardsub">{html.escape(sub)}</span>'
         f'<span style="flex:1"></span>{tag}</div>'
+    )
+
+
+def _archived_on(stamp: str) -> str:
+    try:
+        return f"Archived {date.fromisoformat(stamp[:10]):%b %-d, %Y}"
+    except ValueError:
+        return ""
+
+
+def archived_row_html(
+    gift: ArchivedGift, people_by_id: dict[str, Person], occ_by_id: dict[str, Occasion]
+) -> str:
+    """Gift name first, then who it was for, the occasion, when, and status on a second line."""
+    who = people_by_id[gift.recipient_id].name if gift.recipient_id in people_by_id else ""
+    occ = occ_by_id[gift.occasion_id].name if gift.occasion_id in occ_by_id else ""
+    occ = f"{occ} {gift.year or ''}".strip() if occ else (str(gift.year) if gift.year else "")
+    givers = ", ".join(people_by_id[p].name for p in gift.from_person_ids if p in people_by_id)
+    parts = [
+        f"For {who}" if who else "",
+        occ,
+        f"Given {gift.given_on:%b %-d, %Y}" if gift.given_on else "",
+        f"From {givers}" if givers else "",
+        "" if gift.purchased else "Archived idea",
+        _archived_on(gift.archived_at),
+        gift.notes,
+    ]
+    sub = " · ".join(x for x in parts if x)
+    return (
+        f'<div class="gm-hist-name">{html.escape(gift.what or gift.name or "Gift")}</div>'
+        f'<div class="gm-hist-sub">{html.escape(sub)}</div>'
     )

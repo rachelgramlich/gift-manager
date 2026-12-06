@@ -32,6 +32,8 @@ from gift_manager.domain.board import (
     set_done,
     set_purchased,
     shows_ask_from,
+    sort_archived,
+    unarchive_gift,
 )
 from gift_manager.domain.season import occasion_end_date
 from gift_manager.feedback import feedback_enabled, submit_feedback
@@ -42,6 +44,7 @@ from gift_manager.store.factory import get_store
 from gift_manager.ui.auth import require_login
 from gift_manager.ui.view import (
     CSS,
+    archived_row_html,
     board_stats,
     card_header_html,
     card_meta,
@@ -502,38 +505,50 @@ def _done_section(done: list[Person], grouped: dict[str, list[Idea]], ctx: dict)
                 st.rerun()
 
 
-def _history(store: GiftStore, people: list[Person], occasions: list[Occasion]) -> None:
+HISTORY_PAGE = 20
+
+
+def _history(
+    store: GiftStore, people: list[Person], occasions: list[Occasion], today: date
+) -> None:
     st.subheader("Gift history")
     people_by_id = {p.person_id: p for p in people}
     occ_by_id = {o.occasion_id: o for o in occasions}
     pick = st.selectbox(
         "Recipient", [None, *people], format_func=lambda p: p.name if p else "Everyone"
     )
-    rows = store.list_archived_gifts(recipient_id=pick.person_id if pick else None)
-    rows.sort(key=lambda g: (g.given_on or date.min, g.year or 0), reverse=True)
+    rows = sort_archived(store.list_archived_gifts(recipient_id=pick.person_id if pick else None))
     if not rows:
         st.caption("Nothing archived yet. Purchased gifts land here after the occasion passes.")
         return
-    st.dataframe(
-        [
-            {
-                "Given on": g.given_on.isoformat() if g.given_on else "",
-                "For": people_by_id[g.recipient_id].name if g.recipient_id in people_by_id else "?",
-                "Occasion": f"{occ_by_id[g.occasion_id].name} {g.year or ''}".strip()
-                if g.occasion_id in occ_by_id
-                else "",
-                "What": g.what,
-                "From": ", ".join(
-                    people_by_id[p].name for p in g.from_person_ids if p in people_by_id
-                ),
-                "Status": "Given" if g.purchased else "Archived idea",
-                "Notes": g.notes,
-            }
-            for g in rows
-        ],
-        hide_index=True,
-        use_container_width=True,
-    )
+    st.caption("Most recently archived first. Unarchive puts a gift back on the board.")
+    shown = st.session_state.get("history_shown", HISTORY_PAGE)
+    with st.container(border=True, key="histlist"):
+        for gift in rows[:shown]:
+            with st.container(
+                horizontal=True,
+                wrap=False,
+                vertical_alignment="center",
+                key=f"histrow-{gift.gift_id}",
+            ):
+                st.markdown(
+                    archived_row_html(gift, people_by_id, occ_by_id),
+                    unsafe_allow_html=True,
+                    width="stretch",
+                )
+                if st.button(
+                    "Unarchive", key=f"unarchive-{gift.gift_id}", type="tertiary", width="content"
+                ):
+                    idea = unarchive_gift(
+                        store, gift, people=people, occasions=occasions, today=today
+                    )
+                    note = "" if idea.purchased == gift.purchased else " as an open idea"
+                    st.toast(f"Moved “{idea.title}” back to ideas{note}.")
+                    st.rerun()
+    if len(rows) > shown:
+        if st.button(f"Show more ({len(rows) - shown} left)", key="history-more"):
+            st.session_state["history_shown"] = shown + HISTORY_PAGE
+            st.rerun()
 
 
 def board_page() -> None:
@@ -625,7 +640,12 @@ def board_page() -> None:
     if done:
         _done_section(done, grouped, ctx)
 
-    _history(store, store.list_people(active_only=False), store.list_occasions(active_only=False))
+    _history(
+        store,
+        store.list_people(active_only=False),
+        store.list_occasions(active_only=False),
+        today,
+    )
 
 
 def main() -> None:

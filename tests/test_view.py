@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from gift_manager.models import Idea, Occasion, Person
+from gift_manager.models import ArchivedGift, Idea, Occasion, Person
 from gift_manager.ui.view import (
+    archived_row_html,
     board_stats,
     card_header_html,
     card_meta,
@@ -115,3 +116,22 @@ def test_stats_show_cards_sent_tile_only_when_tracked() -> None:
     base = board_stats([SAM], {})
     assert "cards sent" not in stats_html(base)
     assert "1 / 3" in stats_html(replace(base, cards_sent=1, cards_total=3))
+
+
+def test_archived_row_puts_gift_name_first() -> None:
+    sam = Person("sam", "Sam")
+    xmas = Occasion("x", "Christmas", "fixed", month=12, day=25)
+    gift = ArchivedGift(
+        "g",
+        "2025 · Sam · Christmas",
+        "sam",
+        "x",
+        2025,
+        date(2025, 12, 25),
+        "Grinder",
+        True,
+        archived_at="2026-01-02T09:00:00Z",
+    )
+    out = archived_row_html(gift, {"sam": sam}, {"x": xmas})
+    assert out.index("Grinder") < out.index("Sam")
+    assert "For Sam · Christmas 2025 · Given Dec 25, 2025 · Archived Jan 2, 2026" in out

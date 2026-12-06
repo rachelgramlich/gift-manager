@@ -67,6 +67,7 @@ class ArchivedGift:
     link: str = ""
     ask_from_person_ids: tuple[str, ...] = ()  # "Ask from": who you could suggest it to
     from_person_ids: tuple[str, ...] = ()  # "From": who gave it (gifts you received)
+    archived_at: str = ""  # ISO time the row was created in Archived gifts (= when archived)
 
 
 CurrentItem = Idea

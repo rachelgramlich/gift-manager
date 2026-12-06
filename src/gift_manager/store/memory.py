@@ -47,8 +47,19 @@ class MemoryGiftStore(GiftStore):
         return idea
 
     def append_archived_gifts(self, rows: list[ArchivedGift]) -> None:
+        now = datetime.now(UTC).isoformat()
         for row in rows:
-            self.archived.append(row if row.gift_id else replace(row, gift_id=uuid.uuid4().hex))
+            self.archived.append(
+                replace(
+                    row,
+                    gift_id=row.gift_id or uuid.uuid4().hex,
+                    archived_at=row.archived_at or now,
+                )
+            )
+
+    def delete_archived_gifts(self, gift_ids: list[str]) -> None:
+        drop = set(gift_ids)
+        self.archived = [g for g in self.archived if g.gift_id not in drop]
 
     def save_ideas(self, ideas: list[Idea]) -> None:
         for idea in ideas:
@@ -164,6 +175,7 @@ def demo_store(today: date) -> MemoryGiftStore:
             date(y - 1, 12, 25),
             "Espresso grinder",
             True,
+            archived_at=f"{y}-01-02T09:00:00Z",
         ),
         ArchivedGift(
             "g2",
@@ -174,6 +186,7 @@ def demo_store(today: date) -> MemoryGiftStore:
             date(y - 1, 12, 25),
             "Gardening gloves",
             True,
+            archived_at=f"{y}-01-02T09:00:00Z",
         ),
         ArchivedGift(
             "g3",
@@ -184,6 +197,15 @@ def demo_store(today: date) -> MemoryGiftStore:
             date(y, 4, 18),
             "Fishing hat",
             True,
+            archived_at=f"{y}-04-20T09:00:00Z",
+        ),
+        ArchivedGift(
+            "g4",
+            "Bread maker",
+            "p-sam",
+            what="Bread maker",
+            notes="Already has one",
+            archived_at=f"{y}-{today.month:02d}-01T09:00:00Z",
         ),
     ]
     return MemoryGiftStore(occasions=occasions, people=people, ideas=ideas, archived=archived)

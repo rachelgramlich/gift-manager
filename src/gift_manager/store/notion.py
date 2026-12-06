@@ -85,6 +85,10 @@ class NotionGiftStore(GiftStore):
                 ),
             )
 
+    def delete_archived_gifts(self, gift_ids: list[str]) -> None:
+        for gift_id in gift_ids:
+            self._client.pages.update(page_id=gift_id, in_trash=True)
+
     def save_ideas(self, ideas: list[Idea]) -> None:
         for idea in ideas:
             self.upsert_idea(idea)
