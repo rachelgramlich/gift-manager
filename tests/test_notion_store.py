@@ -122,6 +122,7 @@ PAGES = {
     "arch": [
         {
             "id": "a1",
+            "created_time": "2026-01-02T09:00:00.000Z",
             "properties": {
                 "Name": _title("2025 · Sam · Christmas"),
                 "Gifts for": _rel("p1"),
@@ -213,6 +214,7 @@ def test_reads_archived(fake) -> None:
     store, _ = fake
     (gift,) = store.list_archived_gifts(recipient_id="p1")
     assert gift.what == "Grinder" and gift.given_on == date(2025, 12, 25) and gift.purchased
+    assert gift.archived_at.startswith("2026-01-02")
     assert store.list_archived_gifts(recipient_id="nobody") == []
 
 
@@ -253,6 +255,8 @@ def test_archive_and_delete(fake) -> None:
     assert props["What"]["rich_text"][0]["text"]["content"] == "Pan"
     store.delete_ideas(["i1"])
     client.pages.update.assert_called_with(page_id="i1", in_trash=True)
+    store.delete_archived_gifts(["a1"])
+    client.pages.update.assert_called_with(page_id="a1", in_trash=True)
 
 
 def test_columns_missing_in_notion_are_not_sent(monkeypatch: pytest.MonkeyPatch, fake) -> None:

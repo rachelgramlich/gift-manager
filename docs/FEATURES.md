@@ -12,7 +12,7 @@
 - Per card: countdown badge, open ideas + ideas bought for this occasion/year, **Purchased**
   checkbox, link, "ask …" hint, notes, archive button, add idea (with optional link and
   who to ask).
-- **Gift history** from Archived gifts with a recipient filter.
+- **Gift history** from Archived gifts with a recipient filter, newest archived first, and Unarchive to move a gift back to Ideas.
 - Auto-close on load: purchased ideas → Archived gifts after the occasion date.
 - **Setup** page: connection status and links. `just wizard` does the one-time setup.
 - Optional Google sign-in with an email allowlist (household deploy).

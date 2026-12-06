@@ -22,6 +22,10 @@ class GiftStore(Protocol):
 
     def append_archived_gifts(self, rows: list[ArchivedGift]) -> None: ...
 
+    def delete_archived_gifts(self, gift_ids: list[str]) -> None:
+        """Remove rows from Archived gifts (Notion: move to trash, recoverable)."""
+        ...
+
     def save_ideas(self, ideas: list[Idea]) -> None: ...
 
     def set_done_for(self, person_id: str, labels: tuple[str, ...]) -> None:

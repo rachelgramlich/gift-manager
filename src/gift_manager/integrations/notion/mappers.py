@@ -98,6 +98,8 @@ def page_to_archived_gift(page: dict[str, Any]) -> ArchivedGift:
         from_person_ids=tuple(nc.relation_ids(props.get("From"))),
         link=nc.url_value(props.get("Link")),
         ask_from_person_ids=tuple(nc.relation_ids(props.get("Ask from"))),
+        # Archiving creates a new row, so its created time is when it was archived.
+        archived_at=str(page.get("created_time") or ""),
     )
 
 

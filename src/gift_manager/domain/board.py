@@ -207,3 +207,48 @@ def archive_idea(
         [idea_to_archive(idea, recipient=recipient, occasion=occasion, given_on=None)]
     )
     store.delete_ideas([idea.idea_id])
+
+
+def sort_archived(rows: list[ArchivedGift]) -> list[ArchivedGift]:
+    """Most recently archived first. Rows with no archive time fall back to Given on / Year."""
+    out = sorted(rows, key=lambda g: (g.given_on or date.min, g.year or 0), reverse=True)
+    out.sort(key=lambda g: g.archived_at, reverse=True)
+    return out
+
+
+def archive_to_idea(gift: ArchivedGift) -> Idea:
+    return Idea(
+        idea_id="",
+        title=gift.what or gift.name,
+        recipient_id=gift.recipient_id,
+        purchased=gift.purchased,
+        occasion_id=gift.occasion_id,
+        year=gift.year,
+        link=gift.link,
+        notes=gift.notes,
+        ask_from_person_ids=gift.ask_from_person_ids,
+    )
+
+
+def unarchive_gift(
+    store: GiftStore,
+    gift: ArchivedGift,
+    *,
+    people: list[Person],
+    occasions: list[Occasion],
+    today: date,
+) -> Idea:
+    """Move an archived gift back to Ideas.
+
+    A bought gift whose occasion has already passed would just be archived again by the
+    season close, so it comes back as an open idea (not bought, no occasion) instead.
+    """
+    idea = archive_to_idea(gift)
+    plan = plan_season_closes(
+        ideas=[replace(idea, idea_id="pending")], people=people, occasions=occasions, today=today
+    )
+    if plan.archived:
+        idea = replace(idea, purchased=False, occasion_id=None, year=None)
+    stored = store.upsert_idea(idea)
+    store.delete_archived_gifts([gift.gift_id])
+    return stored

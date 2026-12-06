@@ -10,8 +10,10 @@ from gift_manager.domain.board import (
     run_season_closes,
     set_purchased,
     shows_ask_from,
+    sort_archived,
+    unarchive_gift,
 )
-from gift_manager.models import Idea, Occasion, Person
+from gift_manager.models import ArchivedGift, Idea, Occasion, Person
 from gift_manager.store.memory import MemoryGiftStore, demo_store
 
 XMAS = Occasion("x", "Christmas", "fixed", month=12, day=25)
@@ -223,3 +225,47 @@ def test_ask_from_only_shows_on_me_and_my_groups() -> None:
     theirs = Person("g2", "Friends", is_group=True, member_ids=("o",))
     people = [me, other, mine, theirs]
     assert [shows_ask_from(p, people) for p in people] == [True, False, True, False]
+
+
+def test_archived_sorted_newest_archived_first() -> None:
+    rows = [
+        ArchivedGift(
+            "a", "Old", "sam", given_on=date(2025, 12, 25), archived_at="2026-01-02T09:00"
+        ),
+        ArchivedGift("b", "New", "sam", archived_at="2026-12-01T09:00"),
+        ArchivedGift("c", "No time, recent", "sam", given_on=date(2024, 5, 1)),
+        ArchivedGift("d", "No time, older", "sam", given_on=date(2023, 5, 1)),
+    ]
+    assert [g.gift_id for g in sort_archived(rows)] == ["b", "a", "c", "d"]
+
+
+def test_unarchive_moves_gift_back_to_ideas() -> None:
+    gift = ArchivedGift(
+        "g1", "Bread maker", "sam", what="Bread maker", notes="n", link="https://x.test"
+    )
+    store = MemoryGiftStore(people=[SAM], occasions=[XMAS], archived=[gift])
+    idea = unarchive_gift(store, gift, people=[SAM], occasions=[XMAS], today=date(2026, 12, 6))
+    assert store.archived == []
+    assert list(store.ideas.values()) == [idea]
+    assert (idea.title, idea.recipient_id, idea.notes, idea.link) == (
+        "Bread maker",
+        "sam",
+        "n",
+        "https://x.test",
+    )
+    assert not idea.purchased
+
+
+def test_unarchive_keeps_bought_gift_for_open_season() -> None:
+    gift = ArchivedGift("g1", "Pan", "sam", "x", 2026, None, "Pan", True)
+    store = MemoryGiftStore(people=[SAM], occasions=[XMAS], archived=[gift])
+    idea = unarchive_gift(store, gift, people=[SAM], occasions=[XMAS], today=date(2026, 12, 6))
+    assert (idea.purchased, idea.occasion_id, idea.year) == (True, "x", 2026)
+
+
+def test_unarchive_past_bought_gift_comes_back_open_so_it_is_not_reclosed() -> None:
+    gift = ArchivedGift("g1", "Pan", "sam", "x", 2025, date(2025, 12, 25), "Pan", True)
+    store = MemoryGiftStore(people=[SAM], occasions=[XMAS], archived=[gift])
+    idea = unarchive_gift(store, gift, people=[SAM], occasions=[XMAS], today=date(2026, 12, 6))
+    assert (idea.purchased, idea.occasion_id, idea.year) == (False, None, None)
+    assert run_season_closes(store, today=date(2026, 12, 6)) == 0

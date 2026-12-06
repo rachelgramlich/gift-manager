@@ -58,6 +58,10 @@ class CachedGiftStore(GiftStore):
         self.clear()
         self._inner.append_archived_gifts(rows)
 
+    def delete_archived_gifts(self, gift_ids: list[str]) -> None:
+        self.clear()
+        self._inner.delete_archived_gifts(gift_ids)
+
     def save_ideas(self, ideas: list[Idea]) -> None:
         self.clear()
         self._inner.save_ideas(ideas)
