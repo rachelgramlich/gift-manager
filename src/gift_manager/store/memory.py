@@ -46,6 +46,14 @@ class MemoryGiftStore(GiftStore):
         self.ideas[idea.idea_id] = idea
         return idea
 
+    def upsert_person(self, person: Person) -> Person:
+        if not person.person_id:
+            person = replace(person, person_id=uuid.uuid4().hex[:12])
+            self.people.append(person)
+            return person
+        self.people = [person if p.person_id == person.person_id else p for p in self.people]
+        return person
+
     def append_archived_gifts(self, rows: list[ArchivedGift]) -> None:
         now = datetime.now(UTC).isoformat()
         for row in rows:

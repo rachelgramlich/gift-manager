@@ -42,6 +42,7 @@ from gift_manager.pricing import resolve_price
 from gift_manager.store.base import GiftStore
 from gift_manager.store.factory import get_store
 from gift_manager.ui.auth import require_login
+from gift_manager.ui.people import people_page as render_people
 from gift_manager.ui.view import (
     CSS,
     archived_row_html,
@@ -615,8 +616,8 @@ def board_page() -> None:
 
     if not recipients:
         st.info(
-            f"Nobody is set up for {occasion.name}. In Notion → [GLM] People, add "
-            f"{occasion.name} to someone's Occasions."
+            f"Nobody is set up for {occasion.name}. On the People page, add "
+            f"{occasion.name} to someone's Gift occasions."
         )
     ctx = {
         "store": store,
@@ -658,6 +659,15 @@ def board_page() -> None:
     )
 
 
+def people_page() -> None:
+    settings = get_settings()
+    if not settings.demo_mode and not settings.notion_configured:
+        st.title("👥 People")
+        st.warning("Notion isn't connected yet. See the Setup page.")
+        st.stop()
+    render_people(_store())
+
+
 def main() -> None:
     st.set_page_config(
         page_title="Gift Manager",
@@ -669,6 +679,7 @@ def main() -> None:
     require_login(get_settings())
     pages = [
         st.Page(board_page, title="Season board", icon=":material/redeem:", default=True),
+        st.Page(people_page, title="People", icon=":material/group:", url_path="people"),
         st.Page(Path(__file__).with_name("setup_page.py"), title="Setup", icon=":material/tune:"),
     ]
     nav = st.navigation(pages, position="hidden")

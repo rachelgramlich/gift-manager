@@ -9,7 +9,7 @@ import pytest
 
 from gift_manager.config import Settings
 from gift_manager.integrations.notion import client as nc
-from gift_manager.models import ArchivedGift, Idea
+from gift_manager.models import ArchivedGift, Idea, Person
 from gift_manager.store.notion import NotionGiftStore
 
 
@@ -324,3 +324,54 @@ def test_gift_and_card_occasions_columns(monkeypatch: pytest.MonkeyPatch, fake) 
     a, b = store.list_people()
     assert a.occasion_ids == ("o1",) and a.card_occasion_ids == ()
     assert b.occasion_ids == ("o1",) and b.card_occasion_ids == ("o2",)
+
+
+def test_upsert_person_writes_editable_columns(monkeypatch: pytest.MonkeyPatch, fake) -> None:
+    store, client = fake
+    cols = ["Name", "Birthday", "Gift occasions", "Card occasions", "Sort order", "Active"]
+    cols += ["Is self", "Askable for wish list", "Is group", "Members", "Done for", "Groups"]
+    client.request.side_effect = _schema({"ppl-ds": cols})
+    client.pages.update.return_value = {"id": "p1", "properties": {"Name": _title("Sammy")}}
+    person = Person(
+        "p1",
+        "Sammy",
+        date(1990, 7, 12),
+        ("o1",),
+        sort_order=3,
+        card_occasion_ids=("o2",),
+        member_ids=("p2",),  # dropped: not a group
+        done_for=("Christmas 2026",),  # board-managed, never sent
+    )
+    assert store.upsert_person(person).name == "Sammy"
+    props = client.pages.update.call_args.kwargs["properties"]
+    assert set(props) == set(cols) - {"Done for", "Groups"}
+    assert props["Birthday"] == {"date": {"start": "1990-07-12"}}
+    assert props["Gift occasions"] == {"relation": [{"id": "o1"}]}
+    assert props["Card occasions"] == {"relation": [{"id": "o2"}]}
+    assert props["Sort order"] == {"number": 3.0}
+    assert props["Members"] == {"relation": []}
+
+
+def test_upsert_person_old_occasions_column_and_create(
+    monkeypatch: pytest.MonkeyPatch, fake
+) -> None:
+    store, client = fake
+    client.request.side_effect = _schema({"ppl-ds": ["Name", "Occasions", "Birthday"]})
+    client.pages.create.return_value = {"id": "new", "properties": {"Name": _title("Kim")}}
+    assert store.upsert_person(Person("", "Kim", None, ("o1",))).person_id == "new"
+    kwargs = client.pages.create.call_args.kwargs
+    assert kwargs["parent"] == {"type": "data_source_id", "data_source_id": "ppl-ds"}
+    assert kwargs["properties"] == {
+        "Name": {"title": [{"type": "text", "text": {"content": "Kim"}}]},
+        "Occasions": {"relation": [{"id": "o1"}]},
+        "Birthday": {"date": None},
+    }
+
+
+def test_upsert_person_without_schema_sends_gift_occasions_only(fake) -> None:
+    store, client = fake
+    client.request.side_effect = RuntimeError("no schema access")
+    client.pages.update.return_value = {"id": "p1", "properties": {}}
+    store.upsert_person(Person("p1", "Sam"))
+    props = client.pages.update.call_args.kwargs["properties"]
+    assert "Gift occasions" in props and "Occasions" not in props
