@@ -20,6 +20,10 @@ class GiftStore(Protocol):
         """Create (empty idea_id) or update an idea; returns the stored row."""
         ...
 
+    def upsert_person(self, person: Person) -> Person:
+        """Create (empty person_id) or update a People row; returns the stored row."""
+        ...
+
     def append_archived_gifts(self, rows: list[ArchivedGift]) -> None: ...
 
     def delete_archived_gifts(self, gift_ids: list[str]) -> None:

@@ -51,8 +51,9 @@ if settings.notion_configured and not settings.demo_mode:
 st.subheader("In Notion")
 st.markdown(
     """
-1. **[GLM] People**: add everyone you buy for (and groups, with **Is group** + **Members**).
-   Set **Birthday** and tick the **Occasions** each person celebrates. **Sort order** sets
+1. **People** (the app's People page, or **[GLM] People**): add everyone you buy for (and
+   groups, with **Is group** + **Members**). Set **Birthday** and pick the **Gift occasions**
+   (and **Card occasions**) for each person. **Sort order** sets
    the board order.
 2. **[GLM] Occasions**: Birthday uses each person's birthday; fixed holidays use Month/Day.
 3. Add ideas in the app (or **[GLM] Ideas**). Ticking *purchased* tags the idea with the

@@ -135,3 +135,27 @@ def test_archived_row_puts_gift_name_first() -> None:
     out = archived_row_html(gift, {"sam": sam}, {"x": xmas})
     assert out.index("Grinder") < out.index("Sam")
     assert "For Sam · Christmas 2025 · Given Dec 25, 2025 · Archived Jan 2, 2026" in out
+
+
+def test_person_subline_and_row() -> None:
+    from gift_manager.ui.view import person_row_html, person_subline
+
+    occ = {"x": XMAS, "b": BDAY}
+    ppl = {"mom": MOM, "sam": SAM}
+    carded = Person("ann", "Ann", None, (), card_occasion_ids=("x",))
+    assert person_subline(SAM, occ, ppl) == "🎂 Jul 12 · Gifts: Christmas, Birthday"
+    assert person_subline(carded, occ, ppl) == "No gift occasions · Cards: Christmas"
+    assert person_subline(GRP, occ, ppl) == "Gifts: Christmas · Group: Mom, Sam"
+    assert "You" in person_subline(ME, occ, ppl)
+    gone = Person("x", "Old <friend>", active=False)
+    row = person_row_html(gone, "")
+    assert "Inactive" in row and "&lt;friend&gt;" in row
+
+
+def test_memory_store_upsert_person() -> None:
+    from gift_manager.store.memory import MemoryGiftStore
+
+    store = MemoryGiftStore(people=[SAM])
+    store.upsert_person(Person("sam", "Samuel"))
+    added = store.upsert_person(Person("", "Kim"))
+    assert [p.name for p in store.list_people()] == ["Samuel", "Kim"] and added.person_id

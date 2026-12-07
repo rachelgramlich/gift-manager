@@ -117,6 +117,26 @@ def idea_to_properties(idea: Idea) -> dict[str, Any]:
     }
 
 
+def person_to_properties(person: Person) -> dict[str, Any]:
+    """Columns editable from the People page. "Done for" (set from the board) and the
+    inverse relations (Groups, Ideas, Archived gifts) are left alone."""
+    gift_occasions = nc.relation_prop(list(person.occasion_ids))
+    return {
+        "Name": nc.title_value(person.name),
+        "Birthday": nc.date_or_clear(person.birthday.isoformat() if person.birthday else None),
+        # Older workspaces still call it "Occasions"; the store drops whichever is missing.
+        "Gift occasions": gift_occasions,
+        "Occasions": gift_occasions,
+        "Card occasions": nc.relation_prop(list(person.card_occasion_ids)),
+        "Sort order": nc.number_or_clear(person.sort_order),
+        "Active": nc.checkbox_prop(person.active),
+        "Is self": nc.checkbox_prop(person.is_self),
+        "Askable for wish list": nc.checkbox_prop(person.askable_for_wish_list),
+        "Is group": nc.checkbox_prop(person.is_group),
+        "Members": nc.relation_prop(list(person.member_ids) if person.is_group else []),
+    }
+
+
 def archived_gift_to_properties(gift: ArchivedGift) -> dict[str, Any]:
     return {
         "Name": nc.title_value(gift.name or gift.what or "Gift"),

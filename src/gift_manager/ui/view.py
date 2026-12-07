@@ -86,6 +86,12 @@ CSS = """
   [class*="st-key-histrow-"]:last-child { border-bottom: none; }
   .gm-hist-name { font-weight: 600; color: #1e2f55; overflow-wrap: anywhere; }
   .gm-hist-sub { color: #5d6e93; font-size: 13px; overflow-wrap: anywhere; }
+  [class*="st-key-personrow-"] { border-bottom: 1px dashed #ccd9f3; padding-bottom: 6px; }
+  [class*="st-key-personrow-"]:last-child { border-bottom: none; }
+  [class*="st-key-personrow-"] [data-testid="stMarkdownContainer"] {
+    margin-bottom: 0 !important;
+  }
+  .gm-inactive { color: #5d6e93; }
   [class*="st-key-idearow-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
   @media (max-width: 640px) {
     .gm-stat { min-width: 0; flex: 1 1 40%; max-width: none; padding: 8px 12px; }
@@ -317,5 +323,39 @@ def archived_row_html(
     sub = " · ".join(x for x in parts if x)
     return (
         f'<div class="gm-hist-name">{html.escape(gift.what or gift.name or "Gift")}</div>'
+        f'<div class="gm-hist-sub">{html.escape(sub)}</div>'
+    )
+
+
+def person_subline(
+    person: Person,
+    occasions_by_id: dict[str, Occasion],
+    people_by_id: dict[str, Person],
+) -> str:
+    """One line under a name on the People page: birthday, gifts, cards, members, flags."""
+
+    def occ_names(ids: tuple[str, ...]) -> str:
+        return ", ".join(occasions_by_id[i].name for i in ids if i in occasions_by_id)
+
+    parts: list[str] = []
+    if person.birthday:
+        parts.append(f"🎂 {person.birthday:%b %-d}")
+    gifts, cards = occ_names(person.occasion_ids), occ_names(person.card_occasion_ids)
+    parts.append(f"Gifts: {gifts}" if gifts else "No gift occasions")
+    if cards:
+        parts.append(f"Cards: {cards}")
+    if person.is_group:
+        members = ", ".join(people_by_id[m].name for m in person.member_ids if m in people_by_id)
+        parts.append(f"Group: {members}" if members else "Group")
+    if person.is_self:
+        parts.append("You")
+    return " · ".join(parts)
+
+
+def person_row_html(person: Person, sub: str) -> str:
+    cls = "gm-hist-name" if person.active else "gm-hist-name gm-inactive"
+    tag = "" if person.active else ' <span class="gm-tag gray">Inactive</span>'
+    return (
+        f'<div class="{cls}">{html.escape(person.name)}{tag}</div>'
         f'<div class="gm-hist-sub">{html.escape(sub)}</div>'
     )

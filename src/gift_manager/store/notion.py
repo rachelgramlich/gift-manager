@@ -9,6 +9,7 @@ from gift_manager.integrations.notion.mappers import (
     page_to_idea,
     page_to_occasion,
     page_to_person,
+    person_to_properties,
 )
 from gift_manager.models import ArchivedGift, Idea, Occasion, Person
 from gift_manager.store.base import GiftStore, filter_ideas
@@ -75,6 +76,18 @@ class NotionGiftStore(GiftStore):
                 parent=self._parent(self._s.notion_ideas_ds_id), properties=props
             )
         return page_to_idea(page)
+
+    def upsert_person(self, person: Person) -> Person:
+        ds = self._s.notion_people_ds_id
+        props = self._existing(ds, person_to_properties(person))
+        if "Gift occasions" in props and "Occasions" in props:
+            # Schema lookup failed: send only the current column name.
+            props.pop("Occasions")
+        if person.person_id:
+            page = self._client.pages.update(page_id=person.person_id, properties=props)
+        else:
+            page = self._client.pages.create(parent=self._parent(ds), properties=props)
+        return page_to_person(page)
 
     def append_archived_gifts(self, rows: list[ArchivedGift]) -> None:
         for row in rows:
