@@ -42,6 +42,8 @@ from gift_manager.pricing import resolve_price
 from gift_manager.store.base import GiftStore
 from gift_manager.store.factory import get_store
 from gift_manager.ui.auth import require_login
+from gift_manager.ui.history import gift_history_editor
+from gift_manager.ui.occasions import occasions_page as render_occasions
 from gift_manager.ui.people import people_page as render_people
 from gift_manager.ui.view import (
     CSS,
@@ -241,6 +243,16 @@ def _edit_panel(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
     key = f"edit-{idea.idea_id}"
     with st.container(border=True, key=f"panel-{idea.idea_id}"), st.form(key, border=False):
         title = st.text_input("Gift idea", value=idea.title, key=f"{key}-title")
+        recipients = {p.person_id: p for p in ctx["people"]}
+        recipient_ids = list(recipients)
+        recipient = st.selectbox(
+            "For",
+            recipient_ids,
+            index=recipient_ids.index(idea.recipient_id) if idea.recipient_id in recipients else 0,
+            format_func=lambda pid: recipients[pid].name,
+            key=f"{key}-for",
+            help="Move this idea to someone else's card.",
+        )
         link, ask, occ, notes, price_in = _detail_fields(
             key,
             idea=idea,
@@ -269,6 +281,7 @@ def _edit_panel(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
             replace(
                 idea,
                 title=title.strip(),
+                recipient_id=recipient or idea.recipient_id,
                 link=link,
                 price=_price_for(link, idea, price_in),
                 ask_from_person_ids=tuple(ask),
@@ -528,11 +541,15 @@ def _history(
     pick = st.selectbox(
         "Recipient", [None, *people], format_func=lambda p: p.name if p else "Everyone"
     )
+    gift_history_editor(store, None, people=people, occasions=occasions)
     rows = sort_archived(store.list_archived_gifts(recipient_id=pick.person_id if pick else None))
     if not rows:
         st.caption("Nothing archived yet. Purchased gifts land here after the occasion passes.")
         return
-    st.caption("Most recently archived first. Unarchive puts a gift back on the board.")
+    st.caption(
+        "Most recently archived first. Unarchive puts a gift back on the board; "
+        "the pencil edits or deletes a gift."
+    )
     shown = st.session_state.get("history_shown", HISTORY_PAGE)
     with st.container(border=True, key="histlist"):
         for gift in rows[:shown]:
@@ -547,6 +564,16 @@ def _history(
                     unsafe_allow_html=True,
                     width="stretch",
                 )
+                editing = st.session_state.get("editing_gift") == gift.gift_id
+                if st.button(
+                    ":material/edit:",
+                    key=f"histedit-{gift.gift_id}",
+                    help="Edit or delete this gift",
+                    type="tertiary",
+                    width="content",
+                ):
+                    st.session_state["editing_gift"] = None if editing else gift.gift_id
+                    st.rerun()
                 if st.button(
                     "Unarchive", key=f"unarchive-{gift.gift_id}", type="tertiary", width="content"
                 ):
@@ -556,6 +583,8 @@ def _history(
                     note = "" if idea.purchased == gift.purchased else " as an open idea"
                     st.toast(f"Moved “{idea.title}” back to ideas{note}.")
                     st.rerun()
+            if st.session_state.get("editing_gift") == gift.gift_id:
+                gift_history_editor(store, gift, people=people, occasions=occasions)
     if len(rows) > shown:
         if st.button(f"Show more ({len(rows) - shown} left)", key="history-more"):
             st.session_state["history_shown"] = shown + HISTORY_PAGE
@@ -587,7 +616,7 @@ def board_page() -> None:
         st.stop()
 
     if not occasions:
-        st.warning("No active occasions. Add one in Notion → [GLM] Occasions.")
+        st.warning("No active occasions. Add one on the Occasions page.")
         st.stop()
     occasion, year = _sidebar(occasions, people, today, store, settings)
 
@@ -668,6 +697,15 @@ def people_page() -> None:
     render_people(_store())
 
 
+def occasions_page() -> None:
+    settings = get_settings()
+    if not settings.demo_mode and not settings.notion_configured:
+        st.title("📅 Occasions")
+        st.warning("Notion isn't connected yet. See the Setup page.")
+        st.stop()
+    render_occasions(_store())
+
+
 def main() -> None:
     st.set_page_config(
         page_title="Gift Manager",
@@ -680,6 +718,7 @@ def main() -> None:
     pages = [
         st.Page(board_page, title="Season board", icon=":material/redeem:", default=True),
         st.Page(people_page, title="People", icon=":material/group:", url_path="people"),
+        st.Page(occasions_page, title="Occasions", icon=":material/event:", url_path="occasions"),
         st.Page(Path(__file__).with_name("setup_page.py"), title="Setup", icon=":material/tune:"),
     ]
     nav = st.navigation(pages, position="hidden")

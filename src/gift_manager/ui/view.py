@@ -86,9 +86,14 @@ CSS = """
   [class*="st-key-histrow-"]:last-child { border-bottom: none; }
   .gm-hist-name { font-weight: 600; color: #1e2f55; overflow-wrap: anywhere; }
   .gm-hist-sub { color: #5d6e93; font-size: 13px; overflow-wrap: anywhere; }
-  [class*="st-key-personrow-"] { border-bottom: 1px dashed #ccd9f3; padding-bottom: 6px; }
-  [class*="st-key-personrow-"]:last-child { border-bottom: none; }
-  [class*="st-key-personrow-"] [data-testid="stMarkdownContainer"] {
+  [class*="st-key-personrow-"], [class*="st-key-occrow-"] {
+    border-bottom: 1px dashed #ccd9f3; padding-bottom: 6px;
+  }
+  [class*="st-key-personrow-"]:last-child, [class*="st-key-occrow-"]:last-child {
+    border-bottom: none;
+  }
+  [class*="st-key-personrow-"] [data-testid="stMarkdownContainer"],
+  [class*="st-key-occrow-"] [data-testid="stMarkdownContainer"] {
     margin-bottom: 0 !important;
   }
   .gm-inactive { color: #5d6e93; }

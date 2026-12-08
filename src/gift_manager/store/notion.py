@@ -5,6 +5,7 @@ from gift_manager.integrations.notion import client as nc
 from gift_manager.integrations.notion.mappers import (
     archived_gift_to_properties,
     idea_to_properties,
+    occasion_to_properties,
     page_to_archived_gift,
     page_to_idea,
     page_to_occasion,
@@ -88,6 +89,23 @@ class NotionGiftStore(GiftStore):
         else:
             page = self._client.pages.create(parent=self._parent(ds), properties=props)
         return page_to_person(page)
+
+    def upsert_occasion(self, occasion: Occasion) -> Occasion:
+        ds = self._s.notion_occasions_ds_id
+        props = self._existing(ds, occasion_to_properties(occasion))
+        if occasion.occasion_id:
+            page = self._client.pages.update(page_id=occasion.occasion_id, properties=props)
+        else:
+            page = self._client.pages.create(parent=self._parent(ds), properties=props)
+        return page_to_occasion(page)
+
+    def update_archived_gift(self, gift: ArchivedGift) -> ArchivedGift:
+        ds = self._s.notion_archived_gifts_ds_id
+        page = self._client.pages.update(
+            page_id=gift.gift_id,
+            properties=self._existing(ds, archived_gift_to_properties(gift)),
+        )
+        return page_to_archived_gift(page)
 
     def append_archived_gifts(self, rows: list[ArchivedGift]) -> None:
         for row in rows:

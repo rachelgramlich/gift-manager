@@ -12,13 +12,16 @@
 - Per card: countdown badge, open ideas + ideas bought for this occasion/year, **Purchased**
   checkbox, link, "ask …" hint, notes, archive button, add idea (with optional link and
   who to ask).
-- **Gift history** from Archived gifts with a recipient filter, newest archived first, and Unarchive to move a gift back to Ideas.
+- **Gift history** from Archived gifts with a recipient filter, newest archived first, and Unarchive to move a gift back to Ideas. The pencil edits a row (gift, for, from, occasion, year, given on, link, notes, given/idea) or deletes it (Notion trash); **Add a past gift** records an old or received gift.
+- **People** page: add and edit People rows.
+- **Occasions** page: add and edit Occasions (name, fixed date or each person's birthday, notes, Active).
+- Idea edit panel can move an idea to another recipient (**For**).
 - Auto-close on load: purchased ideas → Archived gifts after the occasion date.
 - **Setup** page: connection status and links. `just wizard` does the one-time setup.
 - Optional Google sign-in with an email allowlist (household deploy).
 - `just demo`: sample data, no Notion.
 
-**Not included yet:** movable-feast dates, editing people/occasions in-app, public wish-list
+**Not included yet:** movable-feast dates, public wish-list
 share link, mobile layout polish.
 
 ## UI delivery rule

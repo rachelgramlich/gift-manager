@@ -38,6 +38,7 @@ def page_to_occasion(page: dict[str, Any]) -> Occasion:
         day=_int_or_none(nc.number_value(props.get("Day"))),
         active=_checkbox(props, "Active", True),
         notion_url=str(page.get("url") or ""),
+        notes=nc.plain_text(props.get("Notes")),
     )
 
 
@@ -114,6 +115,19 @@ def idea_to_properties(idea: Idea) -> dict[str, Any]:
         "Link": nc.url_prop(idea.link),
         "Price": nc.number_or_clear(idea.price),
         "Ask from": nc.relation_prop(list(idea.ask_from_person_ids)),
+    }
+
+
+def occasion_to_properties(occasion: Occasion) -> dict[str, Any]:
+    """Every Occasions column the app edits. Month/Day only matter for fixed dates."""
+    fixed = occasion.date_source == "fixed"
+    return {
+        "Occasion": nc.title_value(occasion.name),
+        "Date source": nc.select_value(occasion.date_source),
+        "Month": nc.number_or_clear(occasion.month if fixed else None),
+        "Day": nc.number_or_clear(occasion.day if fixed else None),
+        "Active": nc.checkbox_prop(occasion.active),
+        "Notes": nc.rich_text_value(occasion.notes),
     }
 
 
