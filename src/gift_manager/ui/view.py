@@ -38,11 +38,17 @@ CSS = """
     padding: 8px 14px; border-radius: 10px; font-size: 15px; }
   .gm-brand { font-size: 20px; font-weight: 700; color: #1e2f55; }
   .gm-brand-sub { color: #5d6e93; font-size: 13px; margin-bottom: 8px; }
-  .st-key-occasion button[aria-checked="true"] {
+  .st-key-occasion button[aria-checked="true"],
+  [class*="-askfrom"] button[aria-pressed="true"] {
     background: #3461c1 !important; border-color: #3461c1 !important; color: #fff !important;
   }
-  .st-key-occasion button[aria-checked="true"] p { color: #fff !important; font-weight: 600; }
+  .st-key-occasion button[aria-checked="true"] p,
+  [class*="-askfrom"] button[aria-pressed="true"] p { color: #fff !important; font-weight: 600; }
   [data-testid="stProgressBarTrack"] { background: #e1e9fb; }
+  /* "Ask from" chips wrap instead of scrolling sideways, so every name shows on a phone. */
+  [class*="-askfrom"] [role="toolbar"] {
+    flex-wrap: wrap !important; overflow: visible !important; mask-image: none !important;
+  }
   [class*="st-key-card-"] [data-testid="stExpander"] details {
     border: none; background: transparent;
   }
