@@ -24,7 +24,15 @@ class GiftStore(Protocol):
         """Create (empty person_id) or update a People row; returns the stored row."""
         ...
 
+    def upsert_occasion(self, occasion: Occasion) -> Occasion:
+        """Create (empty occasion_id) or update an Occasions row; returns the stored row."""
+        ...
+
     def append_archived_gifts(self, rows: list[ArchivedGift]) -> None: ...
+
+    def update_archived_gift(self, gift: ArchivedGift) -> ArchivedGift:
+        """Rewrite an Archived gifts row (fix the year, notes, who it was for...)."""
+        ...
 
     def delete_archived_gifts(self, gift_ids: list[str]) -> None:
         """Remove rows from Archived gifts (Notion: move to trash, recoverable)."""

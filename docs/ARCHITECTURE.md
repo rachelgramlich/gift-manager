@@ -170,7 +170,8 @@ See [FEATURES.md](./FEATURES.md). Implementation sign-off uses [UI_ACCEPTANCE.md
 
 1. **Season board** — sidebar season controls + per-recipient cards + gift history (approved mockup).
 2. **People** — add and edit People rows (name, birthday, Gift/Card occasions, sort order, flags, group members); saves to Notion. Functional page like Setup ([desktop](./images/people-page-desktop.png), [phone](./images/people-page-phone.png)).
-3. **Setup** — connection status and links (functional; no mockup planned unless you want one).
+3. **Occasions** — add and edit Occasions rows (name, date source, month/day, notes, Active); same functional layout as People ([desktop](./images/occasions-page-desktop.png)).
+4. **Setup** — connection status and links (functional; no mockup planned unless you want one).
 
 **Current implementation** is a functional v2 prototype; **visual parity** with approved mockups is tracked explicitly and is not considered complete until §6 Loop 2 passes.
 

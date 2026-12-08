@@ -9,7 +9,7 @@ import pytest
 
 from gift_manager.config import Settings
 from gift_manager.integrations.notion import client as nc
-from gift_manager.models import ArchivedGift, Idea, Person
+from gift_manager.models import ArchivedGift, Idea, Occasion, Person
 from gift_manager.store.notion import NotionGiftStore
 
 
@@ -375,3 +375,32 @@ def test_upsert_person_without_schema_sends_gift_occasions_only(fake) -> None:
     store.upsert_person(Person("p1", "Sam"))
     props = client.pages.update.call_args.kwargs["properties"]
     assert "Gift occasions" in props and "Occasions" not in props
+
+
+def test_notion_upsert_occasion_writes_every_column(fake) -> None:
+    store, client = fake
+    cols = ["Occasion", "Date source", "Month", "Day", "Active", "Notes", "Gift recipients"]
+    client.request.side_effect = _schema({"occ-ds": cols})
+    client.pages.create.return_value = {"id": "new", "properties": {}}
+    store.upsert_occasion(Occasion("", "Anniversary", "fixed", month=6, day=14, notes="Ours"))
+    props = client.pages.create.call_args.kwargs["properties"]
+    assert set(props) == set(cols) - {"Gift recipients"}
+    assert props["Date source"] == {"select": {"name": "fixed"}}
+    assert props["Month"] == {"number": 6.0}
+    assert props["Day"] == {"number": 14.0}
+
+    client.pages.update.return_value = {"id": "o2", "properties": {}}
+    store.upsert_occasion(Occasion("o2", "Birthday", "person_birthday", month=1, day=1))
+    props = client.pages.update.call_args.kwargs["properties"]
+    assert props["Month"] == {"number": None}, "birthday occasions keep no fixed date"
+
+
+def test_notion_update_archived_gift(fake) -> None:
+    store, client = fake
+    client.pages.update.return_value = {"id": "g1", "properties": {}}
+    gift = ArchivedGift("g1", "Scarf", "p1", "o1", 2025, date(2025, 12, 25), what="Scarf")
+    store.update_archived_gift(gift)
+    kwargs = client.pages.update.call_args.kwargs
+    assert kwargs["page_id"] == "g1"
+    assert kwargs["properties"]["Year"] == {"number": 2025.0}
+    assert kwargs["properties"]["Given on"] == {"date": {"start": "2025-12-25"}}

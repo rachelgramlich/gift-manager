@@ -16,6 +16,7 @@ class Occasion:
     day: int | None = None
     active: bool = True
     notion_url: str = ""
+    notes: str = ""
 
 
 @dataclass(frozen=True)

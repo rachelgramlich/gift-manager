@@ -58,6 +58,14 @@ class CachedGiftStore(GiftStore):
         self.clear()
         return self._inner.upsert_person(person)
 
+    def upsert_occasion(self, occasion: Occasion) -> Occasion:
+        self.clear()
+        return self._inner.upsert_occasion(occasion)
+
+    def update_archived_gift(self, gift: ArchivedGift) -> ArchivedGift:
+        self.clear()
+        return self._inner.update_archived_gift(gift)
+
     def append_archived_gifts(self, rows: list[ArchivedGift]) -> None:
         self.clear()
         self._inner.append_archived_gifts(rows)

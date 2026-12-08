@@ -65,6 +65,20 @@ class MemoryGiftStore(GiftStore):
                 )
             )
 
+    def upsert_occasion(self, occasion: Occasion) -> Occasion:
+        if not occasion.occasion_id:
+            occasion = replace(occasion, occasion_id=uuid.uuid4().hex[:12])
+            self.occasions.append(occasion)
+            return occasion
+        self.occasions = [
+            occasion if o.occasion_id == occasion.occasion_id else o for o in self.occasions
+        ]
+        return occasion
+
+    def update_archived_gift(self, gift: ArchivedGift) -> ArchivedGift:
+        self.archived = [gift if g.gift_id == gift.gift_id else g for g in self.archived]
+        return gift
+
     def delete_archived_gifts(self, gift_ids: list[str]) -> None:
         drop = set(gift_ids)
         self.archived = [g for g in self.archived if g.gift_id not in drop]
