@@ -171,14 +171,16 @@ def _occasion_picker(label: str, occasions: list[Occasion], current: str | None,
 
 
 def _person_picker(label: str, people: list[Person], current: tuple[str, ...], key: str):
+    """Tap-to-toggle chips: no dropdown to dismiss on phones (a multiselect stays open)."""
     by_id = {p.person_id: p for p in people}
-    return st.multiselect(
+    return st.pills(
         label,
         list(by_id),
+        selection_mode="multi",
         default=[pid for pid in current if pid in by_id],
         format_func=lambda pid: by_id[pid].name,
         key=key,
-        placeholder="Who you could suggest it to",
+        help="Who you could suggest it to",
     )
 
 
@@ -203,7 +205,7 @@ def _detail_fields(
     if show_ask:
         with row1[1]:
             ask = _person_picker(
-                "Ask from", askable, idea.ask_from_person_ids if idea else (), f"{key}-ask"
+                "Ask from", askable, idea.ask_from_person_ids if idea else (), f"{key}-askfrom"
             )
     row2 = st.columns(2)
     with row2[0]:
