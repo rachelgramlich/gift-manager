@@ -11,6 +11,7 @@ import streamlit.components.v1 as components
 
 from gift_manager.domain.asklist import (
     AskOptions,
+    clean_link,
     format_list,
     intro_line,
     matching_ideas,
@@ -52,7 +53,9 @@ def _idea_row(idea: Idea, names: dict[str, str], key: str) -> bool:
 
 def _idea_row_body(idea: Idea, names: dict[str, str], key: str) -> bool:
     cols = st.columns([0.8, 0.2], vertical_alignment="top")
-    sub = " · ".join(html.escape(x) for x in (idea.notes, idea.link.removeprefix("https://")) if x)
+    sub = " · ".join(
+        html.escape(x) for x in (idea.notes, clean_link(idea.link).removeprefix("https://")) if x
+    )
     tags = ", ".join(names[p] for p in idea.ask_from_person_ids if p in names)
     price = f"${idea.price:,.0f}" if idea.price is not None else ""
     with cols[0]:
