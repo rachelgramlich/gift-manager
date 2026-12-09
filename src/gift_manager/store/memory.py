@@ -184,7 +184,25 @@ def demo_store(today: date) -> MemoryGiftStore:
         Idea("i4", "Heated throw blanket", "p-mom", True, "occ-xmas", y),
         Idea("i5", "Photo book of the grandkids", "p-mom"),
         Idea("i6", "Pickleball paddle set", "p-dad", notes="Ask Mom about grip size"),
-        Idea("i7", "Cozy wool socks", "p-self"),
+        Idea(
+            "i7",
+            "Cozy wool socks",
+            "p-self",
+            notes="Size M, any neutral color",
+            link="https://example.com/socks",
+            price=24,
+            ask_from_person_ids=("p-mom",),
+        ),
+        Idea(
+            "i9",
+            "Dutch oven, 5.5 qt",
+            "p-self",
+            notes="Any color but red",
+            link="https://example.com/dutch-oven",
+            price=420,
+            ask_from_person_ids=("p-mom", "p-smiths"),
+        ),
+        Idea("i10", "Pottery class gift card", "p-self", ask_from_person_ids=("p-dad",)),
         Idea("i8", "Board game night bundle", "p-smiths"),
     ]
     archived = [
