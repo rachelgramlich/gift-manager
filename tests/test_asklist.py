@@ -3,6 +3,7 @@ from __future__ import annotations
 from gift_manager.domain.asklist import (
     AskOptions,
     asked_ids,
+    clean_link,
     format_list,
     intro_line,
     matching_ideas,
@@ -63,7 +64,7 @@ def test_format_list_matches_the_mockup() -> None:
     text = format_list(intro_line(XMAS, group=False), ideas, AskOptions())
     assert text == (
         "Here are a few ideas for me this Christmas:\n\n"
-        "• Cozy wool socks ($24)\n  Size M\n  https://e.test/s\n\n"
+        "• Cozy wool socks ($24)\nSize M\nhttps://e.test/s\n\n"
         "• Pottery class gift card"
     )
 
@@ -73,3 +74,17 @@ def test_options_hide_fields_and_intro_can_be_empty() -> None:
     off = AskOptions(notes=False, prices=False, links=False)
     assert format_list("", [idea], off) == "• Socks"
     assert intro_line(None, group=True) == "Here are a few ideas for us:"
+
+
+def test_clean_link_drops_tracking_but_keeps_product_options() -> None:
+    url = (
+        "https://www.quince.com/women/cardigan?color=sapphire-blue&size=l&utm_campaign=A+B"
+        "&fb_ad=1&utm_term=x&fbclid=PAZn&aem_x=y&media_type=image&utm_source=ig#reviews"
+    )
+    assert (
+        clean_link(url)
+        == "https://www.quince.com/women/cardigan?color=sapphire-blue&size=l#reviews"
+    )
+    assert clean_link("https://e.test/p?utm_source=ig&fbclid=1") == "https://e.test/p"
+    assert clean_link("https://e.test/p?v=2") == "https://e.test/p?v=2"
+    assert clean_link("https://e.test/p") == "https://e.test/p"

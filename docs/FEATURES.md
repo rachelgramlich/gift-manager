@@ -15,7 +15,7 @@
 - **Gift history** from Archived gifts with a recipient filter, newest archived first, and Unarchive to move a gift back to Ideas. The pencil edits a row (gift, for, from, occasion, year, given on, link, notes, given/idea) or deletes it (Notion trash); **Add a past gift** records an old or received gift.
 - **People** page: add and edit People rows.
 - **Occasions** page: add and edit Occasions (name, fixed date or each person's birthday, notes, Active).
-- **Ask list** page: pick Ask from people/groups (a group also matches its members), whose wish list (you or a group you're in) and the occasion; tick the ideas to include; copy a plain-text list (title, price, note, link) or open it in your mail app. Read-only; bought ideas are left out. Approved mockup: `docs/images/ask-list-mockup-approved.png`.
+- **Ask list** page: pick Ask from people/groups (a group also matches its members), whose wish list (you or a group you're in) and the occasion; tick the ideas to include; copy a plain-text list (title, price, note, link; no indentation so it survives pasting, tracking params trimmed from links) or open it in your mail app. Read-only; bought ideas are left out. Approved mockup: `docs/images/ask-list-mockup-approved.png`.
 - Idea edit panel can move an idea to another recipient (**For**).
 - Auto-close on load: purchased ideas → Archived gifts after the occasion date.
 - **Setup** page: connection status and links. `just wizard` does the one-time setup.

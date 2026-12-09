@@ -6,6 +6,7 @@ matches its members. Ideas you've already bought are left out.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from gift_manager.domain.board import shows_ask_from
@@ -65,13 +66,37 @@ def intro_line(occasion: Occasion | None, *, group: bool) -> str:
     return f"Here are a few ideas for {who}{when}:"
 
 
+# Ad and analytics junk that shop links pick up from social posts and emails. Anything else
+# (color, size, variant, ...) can change which product you get, so it stays.
+_TRACKING = re.compile(
+    r"^(utm_.*|fb_.*|fbclid|gclid|gbraid|wbraid|dclid|msclkid|ttclid|twclid|igshid|igsh|"
+    r"mc_.*|media_type|_ga|_gl|yclid|cmpid|ref_?src|spm|srsltid|aem_.*|campaign.*)$",
+    re.IGNORECASE,
+)
+
+
+def clean_link(link: str) -> str:
+    """Drop tracking parameters from a link, keeping the rest of it exactly as typed."""
+    base, sep, rest = link.partition("?")
+    if not sep:
+        return link
+    query, hash_sep, fragment = rest.partition("#")
+    kept = [
+        part for part in query.split("&") if part and not _TRACKING.match(part.split("=", 1)[0])
+    ]
+    out = base + ("?" + "&".join(kept) if kept else "")
+    return out + hash_sep + fragment if fragment else out
+
+
 def format_idea(idea: Idea, options: AskOptions) -> str:
     price = f" (${idea.price:,.0f})" if options.prices and idea.price is not None else ""
     lines = [f"• {idea.title}{price}"]
+    # No indentation: messaging apps and some paste targets strip leading spaces. A blank line
+    # between ideas keeps each note and link under its own title.
     if options.notes and idea.notes:
-        lines.append(f"  {idea.notes}")
+        lines.append(idea.notes)
     if options.links and idea.link:
-        lines.append(f"  {idea.link}")
+        lines.append(clean_link(idea.link))
     return "\n".join(lines)
 
 
