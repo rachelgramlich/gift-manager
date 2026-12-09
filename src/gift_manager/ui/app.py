@@ -41,6 +41,7 @@ from gift_manager.models import Idea, Occasion, Person
 from gift_manager.pricing import resolve_price
 from gift_manager.store.base import GiftStore
 from gift_manager.store.factory import get_store
+from gift_manager.ui.asklist import ask_list_page
 from gift_manager.ui.auth import require_login
 from gift_manager.ui.history import gift_history_editor
 from gift_manager.ui.occasions import occasions_page as render_occasions
@@ -690,6 +691,22 @@ def board_page() -> None:
     )
 
 
+def ask_list_route() -> None:
+    settings = get_settings()
+    if not settings.demo_mode and not settings.notion_configured:
+        st.title("📤 Ask list")
+        st.warning("Notion isn't connected yet. See the Setup page.")
+        st.stop()
+    store = _store()
+    occasions = store.list_occasions()
+    if not occasions:
+        st.warning("No active occasions. Add one on the Occasions page.")
+        st.stop()
+    people = store.list_people()
+    soonest = next_occasion_index(occasions, people, _today(settings.timezone))
+    ask_list_page(store, occasions, people, soonest)
+
+
 def people_page() -> None:
     settings = get_settings()
     if not settings.demo_mode and not settings.notion_configured:
@@ -721,6 +738,7 @@ def main() -> None:
         st.Page(board_page, title="Season board", icon=":material/redeem:", default=True),
         st.Page(people_page, title="People", icon=":material/group:", url_path="people"),
         st.Page(occasions_page, title="Occasions", icon=":material/event:", url_path="occasions"),
+        st.Page(ask_list_route, title="Ask list", icon=":material/send:", url_path="ask-list"),
         st.Page(Path(__file__).with_name("setup_page.py"), title="Setup", icon=":material/tune:"),
     ]
     nav = st.navigation(pages, position="hidden")

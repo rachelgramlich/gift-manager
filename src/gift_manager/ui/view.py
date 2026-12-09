@@ -39,10 +39,12 @@ CSS = """
   .gm-brand { font-size: 20px; font-weight: 700; color: #1e2f55; }
   .gm-brand-sub { color: #5d6e93; font-size: 13px; margin-bottom: 8px; }
   .st-key-occasion button[aria-checked="true"],
+  [class*="-askfrom"] button[aria-checked="true"],
   [class*="-askfrom"] button[aria-pressed="true"] {
     background: #3461c1 !important; border-color: #3461c1 !important; color: #fff !important;
   }
   .st-key-occasion button[aria-checked="true"] p,
+  [class*="-askfrom"] button[aria-checked="true"] p,
   [class*="-askfrom"] button[aria-pressed="true"] p { color: #fff !important; font-weight: 600; }
   [data-testid="stProgressBarTrack"] { background: #e1e9fb; }
   /* "Ask from" chips wrap instead of scrolling sideways, so every name shows on a phone. */
@@ -103,6 +105,8 @@ CSS = """
     margin-bottom: 0 !important;
   }
   .gm-inactive { color: #5d6e93; }
+  [class*="st-key-asklistrow-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+  [class*="st-key-asklistrow-"] { border-top: 1px dashed #ccd9f3; padding-top: 6px; }
   [class*="st-key-idearow-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
   @media (max-width: 640px) {
     .gm-stat { min-width: 0; flex: 1 1 40%; max-width: none; padding: 8px 12px; }
