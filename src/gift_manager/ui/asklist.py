@@ -16,6 +16,7 @@ from gift_manager.domain.asklist import (
     format_list_html,
     intro_line,
     matching_ideas,
+    sections,
     wish_owners,
 )
 from gift_manager.models import Idea, Occasion, Person
@@ -27,16 +28,21 @@ from gift_manager.store.base import GiftStore
 # links survive a paste into email or Notes, and plain-text apps still get readable text.
 _COPY_HTML = """
 <style>
-  body {{ margin: 0; font-family: "Source Sans 3", "Source Sans Pro", sans-serif; }}
-  button {{ background: #3461c1; color: #fff; border: 0; border-radius: 10px; padding: 0 20px;
-    height: 40px; font: 700 15px inherit; cursor: pointer; width: 100%; }}
+  body {{ margin: 0; font-family: "Source Sans 3", "Source Sans Pro", sans-serif; display: grid;
+    grid-template-columns: 1fr 1fr; gap: 16px; }}
+  .btn {{ box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+    background: #3461c1; color: #fff; border: 0; border-radius: 10px; padding: 0 20px;
+    height: 40px; font: 700 15px "Source Sans 3", "Source Sans Pro", sans-serif; cursor: pointer;
+    text-decoration: none; }}
+  .alt {{ background: #fff; color: #3461c1; border: 1px solid #3461c1; }}
+  .off {{ opacity: .45; pointer-events: none; }}
 </style>
-<button id="b">📋 Copy list</button>
+<button class="btn" id="copy">📋 Copy list</button>
+<a class="btn alt {email_off}" id="mail" href="{mailto}" target="_blank">✉️ Email</a>
 <script>
   const text = {text};
   const rich = {rich};
-  const b = document.getElementById("b");
-  b.onclick = () => {{
+  const copy = (done) => {{
     const onCopy = (e) => {{
       e.clipboardData.setData("text/html", rich);
       e.clipboardData.setData("text/plain", text);
@@ -54,9 +60,17 @@ _COPY_HTML = """
       (item ? navigator.clipboard.write([item]) : Promise.reject())
         .catch(() => navigator.clipboard.writeText(text));
     }}
-    b.textContent = "✓ Copied!";
-    setTimeout(() => b.textContent = "📋 Copy list", 2000);
   }};
+  const flash = (el, msg, label) => {{
+    el.textContent = msg;
+    setTimeout(() => el.textContent = label, 2500);
+  }};
+  const c = document.getElementById("copy");
+  c.onclick = () => {{ copy(); flash(c, "✓ Copied!", "📋 Copy list"); }};
+  // A mailto: link can only carry plain text, which loses the links. So Email copies the rich
+  // list first and opens a blank message with the subject; paste it into the body.
+  const m = document.getElementById("mail");
+  m.addEventListener("click", () => {{ copy(); flash(m, "✓ Copied, paste in email", "✉️ Email"); }});
 </script>
 """
 
@@ -158,9 +172,12 @@ def ask_list_page(
                 if not asking and not unassigned
                 else "No open ideas match. Bought ideas are left out."
             )
-        for idea in found:
-            if _idea_row(idea, f"asklist-pick-{idea.idea_id}"):
-                chosen.append(idea)
+        for heading, rows in sections(found, owners):
+            if heading:
+                st.markdown(f"**{html.escape(heading)}**")
+            for idea in rows:
+                if _idea_row(idea, f"asklist-pick-{idea.idea_id}"):
+                    chosen.append(idea)
         if found:
             st.caption(f"{len(chosen)} of {len(found)} in the message")
 
@@ -172,18 +189,19 @@ def ask_list_page(
             value=intro_line(occ_by_id.get(occ_id), group=wants_group),
             key=f"asklist-intro-{occ_id}-{int(wants_group)}",
         )
-        text = format_list(intro, chosen, options)
-        rich = format_list_html(intro, chosen, options)
+        groups = sections(chosen, owners)
+        text = format_list(intro, groups, options)
+        rich = format_list_html(intro, groups, options)
         st.markdown(f'<div class="gm-ask-preview">{rich}</div>', unsafe_allow_html=True)
-        buttons = st.columns(2)
-        with buttons[0]:
-            copy_html = _COPY_HTML.format(text=json.dumps(text), rich=json.dumps(rich))
-            components.html(copy_html, height=44)
-        buttons[1].link_button(
-            "✉️ Email",
-            f"mailto:?subject={quote('Gift ideas')}&body={quote(text)}",
-            width="stretch",
-            disabled=not chosen,
+        copy_html = _COPY_HTML.format(
+            text=json.dumps(text),
+            rich=json.dumps(rich),
+            mailto=f"mailto:?subject={quote('Gift ideas')}",
+            email_off="" if chosen else "off",
+        )
+        components.html(copy_html, height=44)
+        st.caption(
+            "Email opens a blank message with the list copied. Paste it in to keep the links."
         )
 
 

@@ -115,10 +115,30 @@ def format_idea(idea: Idea, options: AskOptions) -> str:
     return "\n".join(lines)
 
 
-def format_list(intro: str, ideas: list[Idea], options: AskOptions) -> str:
-    """Plain text for pasting where rich text isn't kept: intro, then one bullet block per idea."""
-    blocks = [format_idea(i, options) for i in ideas]
-    return "\n\n".join([intro.strip(), *blocks]) if intro.strip() else "\n\n".join(blocks)
+Section = tuple[str | None, list[Idea]]
+
+
+def sections(ideas: list[Idea], owners: list[Person]) -> list[Section]:
+    """Split ideas by whose wish list they're on, in the order of `owners` (Me, then groups).
+
+    Headings (the owner's name) appear only when more than one wish list has ideas; with just one
+    the list stays unlabelled, as before.
+    """
+    out = [(o.name, [i for i in ideas if i.recipient_id == o.person_id]) for o in owners]
+    out = [(name, rows) for name, rows in out if rows]
+    if len(out) <= 1:
+        return [(None, [i for _, rows in out for i in rows])] if out else []
+    return out
+
+
+def format_list(intro: str, groups: list[Section], options: AskOptions) -> str:
+    """Plain text for pasting where rich text isn't kept: intro, then a bullet block per idea."""
+    blocks = [intro.strip()] if intro.strip() else []
+    for heading, ideas in groups:
+        if heading:
+            blocks.append(heading)
+        blocks.extend(format_idea(i, options) for i in ideas)
+    return "\n\n".join(blocks)
 
 
 def format_idea_html(idea: Idea, options: AskOptions) -> str:
@@ -132,9 +152,12 @@ def format_idea_html(idea: Idea, options: AskOptions) -> str:
     return f"<li>{item}</li>"
 
 
-def format_list_html(intro: str, ideas: list[Idea], options: AskOptions) -> str:
+def format_list_html(intro: str, groups: list[Section], options: AskOptions) -> str:
     """Rich text for email and messages: intro, then a bulleted list with linked item names."""
     parts = [f"<p>{html.escape(intro.strip())}</p>"] if intro.strip() else []
-    if ideas:
-        parts.append("<ul>" + "".join(format_idea_html(i, options) for i in ideas) + "</ul>")
+    for heading, ideas in groups:
+        if heading:
+            parts.append(f"<p><b>{html.escape(heading)}</b></p>")
+        items = "".join(format_idea_html(i, options) for i in ideas)
+        parts.append(f"<ul>{items}</ul>")
     return "".join(parts)
