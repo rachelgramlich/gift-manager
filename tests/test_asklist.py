@@ -8,6 +8,7 @@ from gift_manager.domain.asklist import (
     format_list_html,
     intro_line,
     matching_ideas,
+    sections,
     wish_owners,
 )
 from gift_manager.models import Idea, Occasion, Person
@@ -62,7 +63,7 @@ def test_format_list_matches_the_mockup() -> None:
         Idea("1", "Cozy wool socks", "me", notes="Size M", link="https://e.test/s", price=24),
         Idea("2", "Pottery class gift card", "me"),
     ]
-    text = format_list(intro_line(XMAS, group=False), ideas, AskOptions())
+    text = format_list(intro_line(XMAS, group=False), [(None, ideas)], AskOptions())
     assert text == (
         "Here are a few ideas for me this Christmas:\n\n"
         "• Cozy wool socks ($24)\nSize M\nhttps://e.test/s\n\n"
@@ -73,7 +74,7 @@ def test_format_list_matches_the_mockup() -> None:
 def test_options_hide_fields_and_intro_can_be_empty() -> None:
     idea = Idea("1", "Socks", "me", notes="n", link="https://l", price=9.5)
     off = AskOptions(notes=False, prices=False, links=False)
-    assert format_list("", [idea], off) == "• Socks"
+    assert format_list("", [(None, [idea])], off) == "• Socks"
     assert intro_line(None, group=True) == "Here are a few ideas for us:"
 
 
@@ -103,7 +104,7 @@ def test_html_list_links_item_names_in_a_bulleted_list() -> None:
         ),
         Idea("2", "Mug", "me", link="javascript:alert(1)"),
     ]
-    got = format_list_html("Ideas:", ideas, AskOptions())
+    got = format_list_html("Ideas:", [(None, ideas)], AskOptions())
     assert got == (
         "<p>Ideas:</p><ul>"
         '<li><a href="https://e.test/s?color=red">Socks &amp; &lt;more&gt;</a> ($24)<br>Size M</li>'
@@ -114,4 +115,26 @@ def test_html_list_links_item_names_in_a_bulleted_list() -> None:
 def test_html_list_respects_options() -> None:
     idea = Idea("1", "Socks", "me", notes="n", link="https://l", price=9.5)
     off = AskOptions(notes=False, prices=False, links=False)
-    assert format_list_html("", [idea], off) == "<ul><li>Socks</li></ul>"
+    assert format_list_html("", [(None, [idea])], off) == "<ul><li>Socks</li></ul>"
+
+
+def test_sections_label_each_wish_list_only_when_there_are_several() -> None:
+    mine = Idea("1", "Socks", "me")
+    ours = Idea("2", "Fondue set", "us")
+    owners = [ME, US]
+    assert sections([ours, mine], owners) == [("Me", [mine]), ("Me & Sam", [ours])]
+    assert sections([mine], owners) == [(None, [mine])]
+    assert sections([], owners) == []
+
+
+def test_grouped_output_has_a_heading_per_wish_list() -> None:
+    mine = Idea("1", "Socks", "me")
+    ours = Idea("2", "Fondue set", "us", link="https://e.test/f")
+    groups = sections([mine, ours], [ME, US])
+    assert format_list("Hi:", groups, AskOptions()) == (
+        "Hi:\n\nMe\n\n• Socks\n\nMe & Sam\n\n• Fondue set\nhttps://e.test/f"
+    )
+    assert format_list_html("", groups, AskOptions()) == (
+        "<p><b>Me</b></p><ul><li>Socks</li></ul>"
+        '<p><b>Me &amp; Sam</b></p><ul><li><a href="https://e.test/f">Fondue set</a></li></ul>'
+    )
