@@ -90,7 +90,7 @@ def clean_link(link: str) -> str:
 
 def format_idea(idea: Idea, options: AskOptions) -> str:
     price = f" (${idea.price:,.0f})" if options.prices and idea.price is not None else ""
-    lines = [f"• {idea.title}{price}"]
+    lines = [f"{idea.title}{price}"]
     # No indentation: messaging apps and some paste targets strip leading spaces. A blank line
     # between ideas keeps each note and link under its own title.
     if options.notes and idea.notes:
@@ -101,6 +101,6 @@ def format_idea(idea: Idea, options: AskOptions) -> str:
 
 
 def format_list(intro: str, ideas: list[Idea], options: AskOptions) -> str:
-    """Plain text for pasting into a message: intro, then one bullet block per idea."""
+    """Plain text for pasting into a message: intro, then a block per idea, blank lines between."""
     blocks = [format_idea(i, options) for i in ideas]
     return "\n\n".join([intro.strip(), *blocks]) if intro.strip() else "\n\n".join(blocks)

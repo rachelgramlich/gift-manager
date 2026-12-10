@@ -46,23 +46,22 @@ _COPY_HTML = """
 """
 
 
-def _idea_row(idea: Idea, names: dict[str, str], key: str) -> bool:
+def _idea_row(idea: Idea, key: str) -> bool:
     with st.container(key=f"asklistrow-{key}"):
-        return _idea_row_body(idea, names, key)
+        return _idea_row_body(idea, key)
 
 
-def _idea_row_body(idea: Idea, names: dict[str, str], key: str) -> bool:
+def _idea_row_body(idea: Idea, key: str) -> bool:
     cols = st.columns([0.8, 0.2], vertical_alignment="top")
-    sub = " · ".join(
+    # Note and link each on their own line, so a long link never runs into the note.
+    sub = "<br>".join(
         html.escape(x) for x in (idea.notes, clean_link(idea.link).removeprefix("https://")) if x
     )
-    tags = ", ".join(names[p] for p in idea.ask_from_person_ids if p in names)
     price = f"${idea.price:,.0f}" if idea.price is not None else ""
     with cols[0]:
         on = st.checkbox(idea.title, value=True, key=key)
-        extra = " · ".join(x for x in (sub, f"Ask: {html.escape(tags)}" if tags else "") if x)
-        if extra:
-            st.markdown(f'<div class="gm-hist-sub">{extra}</div>', unsafe_allow_html=True)
+        if sub:
+            st.markdown(f'<div class="gm-hist-sub">{sub}</div>', unsafe_allow_html=True)
     cols[1].markdown(
         f'<div style="text-align:right;font-weight:600">{price}</div>', unsafe_allow_html=True
     )
@@ -145,7 +144,7 @@ def ask_list_page(
                 else "No open ideas match. Bought ideas are left out."
             )
         for idea in found:
-            if _idea_row(idea, names, f"asklist-pick-{idea.idea_id}"):
+            if _idea_row(idea, f"asklist-pick-{idea.idea_id}"):
                 chosen.append(idea)
         if found:
             st.caption(f"{len(chosen)} of {len(found)} in the message")

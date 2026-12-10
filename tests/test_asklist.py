@@ -64,15 +64,15 @@ def test_format_list_matches_the_mockup() -> None:
     text = format_list(intro_line(XMAS, group=False), ideas, AskOptions())
     assert text == (
         "Here are a few ideas for me this Christmas:\n\n"
-        "• Cozy wool socks ($24)\nSize M\nhttps://e.test/s\n\n"
-        "• Pottery class gift card"
+        "Cozy wool socks ($24)\nSize M\nhttps://e.test/s\n\n"
+        "Pottery class gift card"
     )
 
 
 def test_options_hide_fields_and_intro_can_be_empty() -> None:
     idea = Idea("1", "Socks", "me", notes="n", link="https://l", price=9.5)
     off = AskOptions(notes=False, prices=False, links=False)
-    assert format_list("", [idea], off) == "• Socks"
+    assert format_list("", [idea], off) == "Socks"
     assert intro_line(None, group=True) == "Here are a few ideas for us:"
 
 
