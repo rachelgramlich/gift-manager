@@ -1,4 +1,4 @@
-"""Ask list page: pick who you're asking, tick ideas, copy a plain-text list to send them."""
+"""Ask list page: pick who you're asking, tick ideas, copy a list to send them."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from gift_manager.domain.asklist import (
     AskOptions,
     clean_link,
     format_list,
+    format_list_html,
     intro_line,
     matching_ideas,
     wish_owners,
@@ -21,7 +22,9 @@ from gift_manager.models import Idea, Occasion, Person
 from gift_manager.store.base import GiftStore
 
 # Copy needs the browser clipboard, which Streamlit has no button for. It runs inside a small
-# iframe on a click; execCommand works there where navigator.clipboard is often blocked.
+# iframe on a click; execCommand works there where navigator.clipboard is often blocked. The copy
+# event carries both rich text (bulleted list, linked item names) and a plain-text fallback, so
+# links survive a paste into email or Notes, and plain-text apps still get readable text.
 _COPY_HTML = """
 <style>
   body {{ margin: 0; font-family: "Source Sans 3", "Source Sans Pro", sans-serif; }}
@@ -31,14 +34,26 @@ _COPY_HTML = """
 <button id="b">📋 Copy list</button>
 <script>
   const text = {text};
+  const rich = {rich};
   const b = document.getElementById("b");
   b.onclick = () => {{
-    const t = document.createElement("textarea");
-    t.value = text; document.body.appendChild(t); t.select();
+    const onCopy = (e) => {{
+      e.clipboardData.setData("text/html", rich);
+      e.clipboardData.setData("text/plain", text);
+      e.preventDefault();
+    }};
+    document.addEventListener("copy", onCopy);
     let ok = false;
     try {{ ok = document.execCommand("copy"); }} catch (e) {{}}
-    document.body.removeChild(t);
-    if (!ok && navigator.clipboard) navigator.clipboard.writeText(text);
+    document.removeEventListener("copy", onCopy);
+    if (!ok && navigator.clipboard) {{
+      const item = window.ClipboardItem && new ClipboardItem({{
+        "text/html": new Blob([rich], {{ type: "text/html" }}),
+        "text/plain": new Blob([text], {{ type: "text/plain" }}),
+      }});
+      (item ? navigator.clipboard.write([item]) : Promise.reject())
+        .catch(() => navigator.clipboard.writeText(text));
+    }}
     b.textContent = "✓ Copied!";
     setTimeout(() => b.textContent = "📋 Copy list", 2000);
   }};
@@ -158,10 +173,12 @@ def ask_list_page(
             key=f"asklist-intro-{occ_id}-{int(wants_group)}",
         )
         text = format_list(intro, chosen, options)
-        st.code(text, language=None, wrap_lines=True)
+        rich = format_list_html(intro, chosen, options)
+        st.markdown(f'<div class="gm-ask-preview">{rich}</div>', unsafe_allow_html=True)
         buttons = st.columns(2)
         with buttons[0]:
-            components.html(_COPY_HTML.format(text=json.dumps(text)), height=44)
+            copy_html = _COPY_HTML.format(text=json.dumps(text), rich=json.dumps(rich))
+            components.html(copy_html, height=44)
         buttons[1].link_button(
             "✉️ Email",
             f"mailto:?subject={quote('Gift ideas')}&body={quote(text)}",

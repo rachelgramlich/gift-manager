@@ -5,6 +5,7 @@ from gift_manager.domain.asklist import (
     asked_ids,
     clean_link,
     format_list,
+    format_list_html,
     intro_line,
     matching_ideas,
     wish_owners,
@@ -64,15 +65,15 @@ def test_format_list_matches_the_mockup() -> None:
     text = format_list(intro_line(XMAS, group=False), ideas, AskOptions())
     assert text == (
         "Here are a few ideas for me this Christmas:\n\n"
-        "Cozy wool socks ($24)\nSize M\nhttps://e.test/s\n\n"
-        "Pottery class gift card"
+        "• Cozy wool socks ($24)\nSize M\nhttps://e.test/s\n\n"
+        "• Pottery class gift card"
     )
 
 
 def test_options_hide_fields_and_intro_can_be_empty() -> None:
     idea = Idea("1", "Socks", "me", notes="n", link="https://l", price=9.5)
     off = AskOptions(notes=False, prices=False, links=False)
-    assert format_list("", [idea], off) == "Socks"
+    assert format_list("", [idea], off) == "• Socks"
     assert intro_line(None, group=True) == "Here are a few ideas for us:"
 
 
@@ -88,3 +89,29 @@ def test_clean_link_drops_tracking_but_keeps_product_options() -> None:
     assert clean_link("https://e.test/p?utm_source=ig&fbclid=1") == "https://e.test/p"
     assert clean_link("https://e.test/p?v=2") == "https://e.test/p?v=2"
     assert clean_link("https://e.test/p") == "https://e.test/p"
+
+
+def test_html_list_links_item_names_in_a_bulleted_list() -> None:
+    ideas = [
+        Idea(
+            "1",
+            "Socks & <more>",
+            "me",
+            notes="Size M",
+            link="https://e.test/s?color=red&utm_source=x",
+            price=24,
+        ),
+        Idea("2", "Mug", "me", link="javascript:alert(1)"),
+    ]
+    got = format_list_html("Ideas:", ideas, AskOptions())
+    assert got == (
+        "<p>Ideas:</p><ul>"
+        '<li><a href="https://e.test/s?color=red">Socks &amp; &lt;more&gt;</a> ($24)<br>Size M</li>'
+        "<li>Mug</li></ul>"
+    )
+
+
+def test_html_list_respects_options() -> None:
+    idea = Idea("1", "Socks", "me", notes="n", link="https://l", price=9.5)
+    off = AskOptions(notes=False, prices=False, links=False)
+    assert format_list_html("", [idea], off) == "<ul><li>Socks</li></ul>"

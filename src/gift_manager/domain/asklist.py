@@ -6,6 +6,7 @@ matches its members. Ideas you've already bought are left out.
 
 from __future__ import annotations
 
+import html
 import re
 from dataclasses import dataclass
 
@@ -88,19 +89,52 @@ def clean_link(link: str) -> str:
     return out + hash_sep + fragment if fragment else out
 
 
+def _price(idea: Idea, options: AskOptions) -> str:
+    return f" (${idea.price:,.0f})" if options.prices and idea.price is not None else ""
+
+
+def _link(idea: Idea, options: AskOptions) -> str:
+    """The cleaned link, or "" when links are off or it isn't a web address."""
+    if not (options.links and idea.link):
+        return ""
+    link = clean_link(idea.link.strip())
+    return link if link.lower().startswith(("http://", "https://")) else ""
+
+
 def format_idea(idea: Idea, options: AskOptions) -> str:
-    price = f" (${idea.price:,.0f})" if options.prices and idea.price is not None else ""
-    lines = [f"{idea.title}{price}"]
-    # No indentation: messaging apps and some paste targets strip leading spaces. A blank line
-    # between ideas keeps each note and link under its own title.
+    """Plain-text fallback for one idea: bullet title, then note and link on their own lines.
+
+    No indentation: messaging apps and some paste targets strip leading spaces. A blank line
+    between ideas keeps each note and link under its own title.
+    """
+    lines = [f"• {idea.title}{_price(idea, options)}"]
     if options.notes and idea.notes:
         lines.append(idea.notes)
-    if options.links and idea.link:
-        lines.append(clean_link(idea.link))
+    if link := _link(idea, options):
+        lines.append(link)
     return "\n".join(lines)
 
 
 def format_list(intro: str, ideas: list[Idea], options: AskOptions) -> str:
-    """Plain text for pasting into a message: intro, then a block per idea, blank lines between."""
+    """Plain text for pasting where rich text isn't kept: intro, then one bullet block per idea."""
     blocks = [format_idea(i, options) for i in ideas]
     return "\n\n".join([intro.strip(), *blocks]) if intro.strip() else "\n\n".join(blocks)
+
+
+def format_idea_html(idea: Idea, options: AskOptions) -> str:
+    """One list item: the title links to the idea's page, with the note on the line below."""
+    title = html.escape(idea.title)
+    if link := _link(idea, options):
+        title = f'<a href="{html.escape(link, quote=True)}">{title}</a>'
+    item = title + html.escape(_price(idea, options))
+    if options.notes and idea.notes:
+        item += "<br>" + html.escape(idea.notes).replace("\n", "<br>")
+    return f"<li>{item}</li>"
+
+
+def format_list_html(intro: str, ideas: list[Idea], options: AskOptions) -> str:
+    """Rich text for email and messages: intro, then a bulleted list with linked item names."""
+    parts = [f"<p>{html.escape(intro.strip())}</p>"] if intro.strip() else []
+    if ideas:
+        parts.append("<ul>" + "".join(format_idea_html(i, options) for i in ideas) + "</ul>")
+    return "".join(parts)
