@@ -106,6 +106,10 @@ CSS = """
   }
   .gm-inactive { color: #5d6e93; }
   [class*="st-key-asklistrow-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+  .gm-ask-preview { background: #f3f6fd; border-radius: 10px; padding: 12px 16px;
+    margin-bottom: 12px; overflow-wrap: anywhere; }
+  .gm-ask-preview ul { margin: 8px 0 0; padding-left: 20px; }
+  .gm-ask-preview li { margin-bottom: 8px; }
   [class*="st-key-asklistrow-"] { border-top: 1px dashed #ccd9f3; padding-top: 6px; }
   [class*="st-key-idearow-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
   @media (max-width: 640px) {

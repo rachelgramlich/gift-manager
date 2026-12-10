@@ -1,4 +1,4 @@
-"""Ask list page: pick who you're asking, tick ideas, copy a plain-text list to send them."""
+"""Ask list page: pick who you're asking, tick ideas, copy a list to send them."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from gift_manager.domain.asklist import (
     AskOptions,
     clean_link,
     format_list,
+    format_list_html,
     intro_line,
     matching_ideas,
     wish_owners,
@@ -21,7 +22,9 @@ from gift_manager.models import Idea, Occasion, Person
 from gift_manager.store.base import GiftStore
 
 # Copy needs the browser clipboard, which Streamlit has no button for. It runs inside a small
-# iframe on a click; execCommand works there where navigator.clipboard is often blocked.
+# iframe on a click; execCommand works there where navigator.clipboard is often blocked. The copy
+# event carries both rich text (bulleted list, linked item names) and a plain-text fallback, so
+# links survive a paste into email or Notes, and plain-text apps still get readable text.
 _COPY_HTML = """
 <style>
   body {{ margin: 0; font-family: "Source Sans 3", "Source Sans Pro", sans-serif; }}
@@ -31,14 +34,26 @@ _COPY_HTML = """
 <button id="b">📋 Copy list</button>
 <script>
   const text = {text};
+  const rich = {rich};
   const b = document.getElementById("b");
   b.onclick = () => {{
-    const t = document.createElement("textarea");
-    t.value = text; document.body.appendChild(t); t.select();
+    const onCopy = (e) => {{
+      e.clipboardData.setData("text/html", rich);
+      e.clipboardData.setData("text/plain", text);
+      e.preventDefault();
+    }};
+    document.addEventListener("copy", onCopy);
     let ok = false;
     try {{ ok = document.execCommand("copy"); }} catch (e) {{}}
-    document.body.removeChild(t);
-    if (!ok && navigator.clipboard) navigator.clipboard.writeText(text);
+    document.removeEventListener("copy", onCopy);
+    if (!ok && navigator.clipboard) {{
+      const item = window.ClipboardItem && new ClipboardItem({{
+        "text/html": new Blob([rich], {{ type: "text/html" }}),
+        "text/plain": new Blob([text], {{ type: "text/plain" }}),
+      }});
+      (item ? navigator.clipboard.write([item]) : Promise.reject())
+        .catch(() => navigator.clipboard.writeText(text));
+    }}
     b.textContent = "✓ Copied!";
     setTimeout(() => b.textContent = "📋 Copy list", 2000);
   }};
@@ -46,23 +61,22 @@ _COPY_HTML = """
 """
 
 
-def _idea_row(idea: Idea, names: dict[str, str], key: str) -> bool:
+def _idea_row(idea: Idea, key: str) -> bool:
     with st.container(key=f"asklistrow-{key}"):
-        return _idea_row_body(idea, names, key)
+        return _idea_row_body(idea, key)
 
 
-def _idea_row_body(idea: Idea, names: dict[str, str], key: str) -> bool:
+def _idea_row_body(idea: Idea, key: str) -> bool:
     cols = st.columns([0.8, 0.2], vertical_alignment="top")
-    sub = " · ".join(
+    # Note and link each on their own line, so a long link never runs into the note.
+    sub = "<br>".join(
         html.escape(x) for x in (idea.notes, clean_link(idea.link).removeprefix("https://")) if x
     )
-    tags = ", ".join(names[p] for p in idea.ask_from_person_ids if p in names)
     price = f"${idea.price:,.0f}" if idea.price is not None else ""
     with cols[0]:
         on = st.checkbox(idea.title, value=True, key=key)
-        extra = " · ".join(x for x in (sub, f"Ask: {html.escape(tags)}" if tags else "") if x)
-        if extra:
-            st.markdown(f'<div class="gm-hist-sub">{extra}</div>', unsafe_allow_html=True)
+        if sub:
+            st.markdown(f'<div class="gm-hist-sub">{sub}</div>', unsafe_allow_html=True)
     cols[1].markdown(
         f'<div style="text-align:right;font-weight:600">{price}</div>', unsafe_allow_html=True
     )
@@ -145,7 +159,7 @@ def ask_list_page(
                 else "No open ideas match. Bought ideas are left out."
             )
         for idea in found:
-            if _idea_row(idea, names, f"asklist-pick-{idea.idea_id}"):
+            if _idea_row(idea, f"asklist-pick-{idea.idea_id}"):
                 chosen.append(idea)
         if found:
             st.caption(f"{len(chosen)} of {len(found)} in the message")
@@ -159,10 +173,12 @@ def ask_list_page(
             key=f"asklist-intro-{occ_id}-{int(wants_group)}",
         )
         text = format_list(intro, chosen, options)
-        st.code(text, language=None, wrap_lines=True)
+        rich = format_list_html(intro, chosen, options)
+        st.markdown(f'<div class="gm-ask-preview">{rich}</div>', unsafe_allow_html=True)
         buttons = st.columns(2)
         with buttons[0]:
-            components.html(_COPY_HTML.format(text=json.dumps(text)), height=44)
+            copy_html = _COPY_HTML.format(text=json.dumps(text), rich=json.dumps(rich))
+            components.html(copy_html, height=44)
         buttons[1].link_button(
             "✉️ Email",
             f"mailto:?subject={quote('Gift ideas')}&body={quote(text)}",
