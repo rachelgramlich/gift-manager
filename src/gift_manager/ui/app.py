@@ -712,10 +712,11 @@ def board_page() -> None:
     closed = not birthday and is_closed(occasion, year)
     finished = closed or all_finished(recipients, card_people, occasion, year)
     with st.container(horizontal=True, key="cardtools"):
-        if st.button("Expand all", width="content"):
+        # Expand/Collapse only apply to open gift cards; hide them when there are none.
+        if active and st.button("Expand all", width="content"):
             st.session_state["open_cards"] = {r.person_id for r in active}
             st.rerun()
-        if st.button("Collapse all", width="content"):
+        if active and st.button("Collapse all", width="content"):
             st.session_state["open_cards"] = set()
             st.session_state.pop("editing", None)
             st.rerun()
@@ -740,25 +741,37 @@ def board_page() -> None:
             if closed and st.button("Reopen", key="reopen-occasion", width="content"):
                 set_closed(store, occasion, year, False)
                 st.rerun()
-    # Gifts, then Cards. Once every gift is done but a card is still to send, Cards jumps
-    # to the top so the open job is the first thing you see.
-    cards_first = (
-        bool(recipients)
-        and not active
-        and not all(is_card_sent(p, occasion, year) for p in card_tracked)
-    )
+    # Gifts, then Cards. Once every gift is done the Gifts section folds up (tap to open),
+    # and if a card is still to send, Cards jumps to the top.
+    gifts_done = bool(recipients) and not active
+    cards_first = gifts_done and not all(is_card_sent(p, occasion, year) for p in card_tracked)
     if card_tracked and cards_first:
         _cards_section(card_tracked, ctx)
-    # One st.columns row per pair, so phones (where columns stack) keep the same order.
-    for start in range(0, len(active), 2):
-        cols = st.columns(2, gap="medium")
-        for col, recipient in zip(cols, active[start : start + 2], strict=False):
-            with col:
-                _recipient_card(recipient, grouped.get(recipient.person_id, []), **ctx)
+    if recipients:
+        st.markdown(
+            f'<div class="gm-cards-h">🎁 Gifts<span>{len(done)} of {len(recipients)} done'
+            "</span></div>",
+            unsafe_allow_html=True,
+        )
+    if gifts_done:
+        gifts_open = st.session_state.get("gifts_open", False)
+        label = "Hide gifts ▴" if gifts_open else f"Everyone's done · show gifts ({len(done)}) ▾"
+        if st.button(label, key="toggle-gifts", width="stretch"):
+            st.session_state["gifts_open"] = not gifts_open
+            st.rerun()
+        if gifts_open:
+            _done_section(done, grouped, ctx)
+    else:
+        # One st.columns row per pair, so phones (where columns stack) keep the same order.
+        for start in range(0, len(active), 2):
+            cols = st.columns(2, gap="medium")
+            for col, recipient in zip(cols, active[start : start + 2], strict=False):
+                with col:
+                    _recipient_card(recipient, grouped.get(recipient.person_id, []), **ctx)
+        if done:
+            _done_section(done, grouped, ctx)
     if card_tracked and not cards_first:
         _cards_section(card_tracked, ctx)
-    if done:
-        _done_section(done, grouped, ctx)
     later = [t for t in tiles if not t.finished and t != picked]
     if later:
         st.markdown('<div class="gm-done-h">Also coming up</div>', unsafe_allow_html=True)

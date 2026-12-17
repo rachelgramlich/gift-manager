@@ -305,13 +305,25 @@ def card_header_html(person: Person, tag: Tag) -> str:
     )
 
 
+def plural_word(n: int, word: str) -> str:
+    return word if n == 1 else word + "s"
+
+
 def stats_html(stats: Stats) -> str:
-    tiles = [
-        (str(stats.recipients), "gift recipients" if stats.recipients != 1 else "gift recipient"),
-        (f"{stats.covered} / {stats.to_cover}", "covered or done"),
-        (str(stats.bought), "gifts bought" if stats.bought != 1 else "gift bought"),
-        (str(stats.open_ideas), "ideas still open" if stats.open_ideas != 1 else "idea still open"),
-    ]
+    tiles = []
+    if stats.recipients:  # no gift tiles on a cards-only occasion
+        tiles = [
+            (
+                str(stats.recipients),
+                "gift recipients" if stats.recipients != 1 else "gift recipient",
+            ),
+            (f"{stats.covered} / {stats.to_cover}", "covered or done"),
+            (str(stats.bought), "gifts bought" if stats.bought != 1 else "gift bought"),
+            (
+                str(stats.open_ideas),
+                "ideas still open" if stats.open_ideas != 1 else "idea still open",
+            ),
+        ]
     if stats.cards_total:
         tiles.append((f"{stats.cards_sent} / {stats.cards_total}", "cards sent"))
     body = "".join(f'<div class="gm-stat"><b>{v}</b><span>{k}</span></div>' for v, k in tiles)
