@@ -403,18 +403,6 @@ def _recipient_card(recipient: Person, ideas: list[Idea], **ctx) -> None:
                 unsafe_allow_html=True,
                 width="stretch",
             )
-            if gets_card(recipient, occasion):
-                sent = is_card_sent(recipient, occasion, year)
-                card_tick = st.checkbox(
-                    "✉️ Card sent",
-                    value=sent,
-                    key=f"cardsent-{pid}-{occasion.occasion_id}-{year}",
-                    width="content",
-                )
-                if card_tick != sent:
-                    set_card_sent(store, recipient, occasion, year, card_tick)
-                    st.session_state["ticked"] = True
-                    st.rerun()
             if st.checkbox(
                 "Done",
                 value=False,
@@ -448,12 +436,13 @@ def _recipient_card(recipient: Person, ideas: list[Idea], **ctx) -> None:
         _add_idea_form(store, recipient, ctx)
 
 
-def _card_only_section(card_people: list[Person], ctx: dict) -> None:
+def _cards_section(card_people: list[Person], ctx: dict) -> None:
+    """Everyone getting a card this occasion: card-only people and gift people with a card."""
     occasion: Occasion = ctx["occasion"]
     year: int = ctx["year"]
     sent_n = sum(is_card_sent(p, occasion, year) for p in card_people)
     st.markdown(
-        f'<div class="gm-cards-h">✉️ Card only<span>{sent_n} of {len(card_people)} sent · '
+        f'<div class="gm-cards-h">✉️ Cards<span>{sent_n} of {len(card_people)} sent · '
         "tick when the card is in the mail</span></div>",
         unsafe_allow_html=True,
     )
@@ -513,19 +502,6 @@ def _done_section(done: list[Person], grouped: dict[str, list[Idea]], ctx: dict)
                     unsafe_allow_html=True,
                     width="stretch",
                 )
-                if gets_card(person, occasion):
-                    # Done people can still owe a card; the occasion stays open until it's sent.
-                    sent = is_card_sent(person, occasion, year)
-                    card_tick = st.checkbox(
-                        "✉️ Card sent",
-                        value=sent,
-                        key=f"donecard-{pid}-{occasion.occasion_id}-{year}",
-                        width="content",
-                    )
-                    if card_tick != sent:
-                        set_card_sent(ctx["store"], person, occasion, year, card_tick)
-                        st.session_state["ticked"] = True
-                        st.rerun()
                 if st.button("Undo", key=f"undo-{pid}", type="tertiary", width="content"):
                     set_done(ctx["store"], person, occasion, year, False)
                     st.rerun()
@@ -704,7 +680,7 @@ def board_page() -> None:
     done = [r for r in recipients if is_done(r, occasion, year)]
     active = [r for r in recipients if r not in done]
     stats = board_stats(recipients, grouped, done_ids={p.person_id for p in done})
-    card_tracked = card_people + [r for r in recipients if gets_card(r, occasion)]
+    card_tracked = [r for r in recipients if gets_card(r, occasion)] + card_people
     stats = replace(
         stats,
         cards_sent=sum(is_card_sent(p, occasion, year) for p in card_tracked),
@@ -764,14 +740,23 @@ def board_page() -> None:
             if closed and st.button("Reopen", key="reopen-occasion", width="content"):
                 set_closed(store, occasion, year, False)
                 st.rerun()
+    # Gifts, then Cards. Once every gift is done but a card is still to send, Cards jumps
+    # to the top so the open job is the first thing you see.
+    cards_first = (
+        bool(recipients)
+        and not active
+        and not all(is_card_sent(p, occasion, year) for p in card_tracked)
+    )
+    if card_tracked and cards_first:
+        _cards_section(card_tracked, ctx)
     # One st.columns row per pair, so phones (where columns stack) keep the same order.
     for start in range(0, len(active), 2):
         cols = st.columns(2, gap="medium")
         for col, recipient in zip(cols, active[start : start + 2], strict=False):
             with col:
                 _recipient_card(recipient, grouped.get(recipient.person_id, []), **ctx)
-    if card_people:
-        _card_only_section(card_people, ctx)
+    if card_tracked and not cards_first:
+        _cards_section(card_tracked, ctx)
     if done:
         _done_section(done, grouped, ctx)
     later = [t for t in tiles if not t.finished and t != picked]
