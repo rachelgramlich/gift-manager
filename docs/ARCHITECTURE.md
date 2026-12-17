@@ -189,4 +189,4 @@ See [FEATURES.md](./FEATURES.md). Implementation sign-off uses [UI_ACCEPTANCE.md
 | 2026-11-29 | Owner approved v2 season board layout; palette A2 medium cornflower (green rejected); collapsible nav required |
 | 2026-11-29 | v6 card-only list + Card sent tick approved and built (People: Gift occasions rename, Card occasions) |
 | 2026-11-29 | v5 collapsible cards approved ("I love this!") and built |
-| 2026-11-29 | Schema trimmed by owner (no size/price/priority etc.); People.Done for added; v3 board approved (Done, inline edit, More details; no drawer) |
+| 2026-11-29 | Schema trimmed by owner (no size/price/priority etc.); People.Done for added; v3 board approved (Done, inline edit, More details; no drawer) || 2026-12-17 | v7 "coming up" strip approved (option C of 3, "C"): date tiles for every occasion in the next 60 days, one tile per birthday; sidebar picker becomes "Plan ahead" ([phone mockup](./images/ui-mockup-v7-upcoming-strip-phone-approved.png)) |

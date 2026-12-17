@@ -313,3 +313,44 @@ def test_unarchive_past_bought_gift_comes_back_open_so_it_is_not_reclosed() -> N
     idea = unarchive_gift(store, gift, people=[SAM], occasions=[XMAS], today=date(2026, 12, 6))
     assert (idea.purchased, idea.occasion_id, idea.year) == (False, None, None)
     assert run_season_closes(store, today=date(2026, 12, 6)) == 0
+
+
+def test_upcoming_lists_holidays_and_each_birthday_in_the_next_60_days() -> None:
+    from gift_manager.domain.board import upcoming_occasions
+
+    val = Occasion("v", "Valentine's Day", "fixed", month=2, day=14)
+    easter = Occasion("e", "Easter", "fixed", month=4, day=5)
+    mom = Person("mom", "Mom", date(1960, 12, 30), ("x", "b"))
+    dad = Person("dad", "Dad", date(1958, 4, 18), ("x", "b"))
+    me = Person("me", "Me", date(1990, 1, 20), ("b", "v"), is_self=True)
+    rick = Person("rick", "Rick", date(1962, 12, 28), (), card_occasion_ids=("b",))
+    tiles = upcoming_occasions([XMAS, BDAY, val, easter], [mom, dad, me, rick], date(2026, 12, 17))
+    assert [(t.title, t.when) for t in tiles] == [
+        ("Christmas", date(2026, 12, 25)),
+        ("Rick's birthday", date(2026, 12, 28)),
+        ("Mom's birthday", date(2026, 12, 30)),
+        ("My birthday", date(2027, 1, 20)),
+        ("Valentine's Day", date(2027, 2, 14)),
+    ]
+    assert tiles[0].total == 2 and tiles[1].total == 0
+
+
+def test_upcoming_finished_tiles_go_last() -> None:
+    from gift_manager.domain.board import upcoming_occasions
+
+    mom = Person("mom", "Mom", date(1960, 12, 30), ("x", "b"), done_for=("Birthday 2026",))
+    sam = Person("sam", "Sam", None, ("x",), done_for=("Christmas 2026",))
+    tiles = upcoming_occasions([XMAS, BDAY], [mom, sam], date(2026, 12, 17))
+    assert [(t.title, t.finished) for t in tiles] == [
+        ("Christmas", False),
+        ("Mom's birthday", True),
+    ]
+    mom = Person("mom", "Mom", date(1960, 12, 30), ("x", "b"), done_for=("Christmas 2026",))
+    tiles = upcoming_occasions([XMAS, BDAY], [mom, sam], date(2026, 12, 17))
+    assert [(t.title, t.finished) for t in tiles] == [
+        ("Mom's birthday", False),
+        ("Christmas", True),
+    ]
+    closed = Occasion("x", "Christmas", "fixed", month=12, day=25, closed_for=("2026",))
+    tiles = upcoming_occasions([closed], [Person("ann", "Ann", None, ("x",))], date(2026, 12, 17))
+    assert tiles[0].finished

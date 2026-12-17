@@ -129,6 +129,94 @@ def next_occasion_index(occasions: list[Occasion], people: list[Person], today: 
     return min(range(len(occasions)), key=lambda i: soonest(occasions[i]))
 
 
+UPCOMING_DAYS = 60
+
+
+@dataclass(frozen=True)
+class Upcoming:
+    """One tile on the "coming up" strip: a holiday, or one person's birthday."""
+
+    occasion: Occasion
+    year: int
+    when: date
+    person: Person | None = None  # set for a birthday tile
+    finished: bool = False
+    covered: int = 0  # gift recipients bought for or ticked Done
+    total: int = 0  # gift recipients (holidays: not counting yourself)
+
+    @property
+    def key(self) -> str:
+        pid = self.person.person_id if self.person else ""
+        return f"{self.occasion.occasion_id}:{self.year}:{pid}"
+
+    @property
+    def title(self) -> str:
+        if self.person is None:
+            return self.occasion.name
+        if self.person.is_self:
+            return "My birthday"
+        return f"{self.person.name}'s birthday"
+
+
+def _covered(person: Person, occasion: Occasion, year: int, ideas: list[Idea]) -> bool:
+    if is_done(person, occasion, year):
+        return True
+    return any(
+        i.purchased
+        and i.recipient_id == person.person_id
+        and i.occasion_id == occasion.occasion_id
+        and i.year == year
+        for i in ideas
+    )
+
+
+def upcoming_occasions(
+    occasions: list[Occasion],
+    people: list[Person],
+    today: date,
+    *,
+    ideas: list[Idea] | None = None,
+    days: int = UPCOMING_DAYS,
+) -> list[Upcoming]:
+    """Everything happening in the next `days` days: soonest first, finished ones last.
+
+    Holidays are one tile each. Birthdays get a tile per person (gift or card-only). A holiday
+    is finished once everyone on it is ticked Done or you mark it done; a birthday once that
+    person is ticked Done (or, for a card-only person, once the card is sent).
+    """
+    ideas = ideas or []
+    last = date.fromordinal(today.toordinal() + days)
+    tiles: list[Upcoming] = []
+    for occ in occasions:
+        gift = recipients_for_occasion(people, occ)
+        cards = card_only_for_occasion(people, occ)
+        for year in (today.year, today.year + 1):
+            if occ.date_source == "fixed":
+                when = occasion_end_date(occasion=occ, person=Person("", ""), year=year)
+                if not when or not today <= when <= last or not (gift or cards):
+                    continue
+                # Like the board's "covered" stat, your own wish list doesn't count.
+                others = [p for p in gift if not p.is_self]
+                covered = sum(_covered(p, occ, year, ideas) for p in others)
+                done = is_closed(occ, year) or everyone_done(gift, occ, year)
+                if not gift:
+                    done = done or all(is_card_sent(p, occ, year) for p in cards)
+                tiles.append(Upcoming(occ, year, when, None, done, covered, len(others)))
+                continue
+            for person in [*gift, *cards]:
+                when = occasion_end_date(occasion=occ, person=person, year=year)
+                if not when or not today <= when <= last:
+                    continue
+                if person in gift:
+                    done = is_done(person, occ, year)
+                    covered, total = int(_covered(person, occ, year, ideas)), 1
+                else:
+                    done, covered, total = is_card_sent(person, occ, year), 0, 0
+                tiles.append(Upcoming(occ, year, when, person, done, covered, total))
+    tiles.sort(key=lambda t: (t.finished, t.when, t.title.lower()))
+    return tiles
+
+
 def card_label(occasion: Occasion, year: int) -> str:
     """Card-sent tag, e.g. "Christmas 2026 card" (never collides with the gift Done tag)."""
     return f"{done_label(occasion, year)} card"

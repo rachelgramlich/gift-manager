@@ -6,6 +6,7 @@ import html
 from dataclasses import dataclass
 from datetime import date
 
+from gift_manager.domain.board import Upcoming
 from gift_manager.domain.season import occasion_end_date, season_is_open
 from gift_manager.models import ArchivedGift, Idea, Occasion, Person
 
@@ -112,6 +113,23 @@ CSS = """
   .gm-ask-preview li { margin-bottom: 8px; }
   [class*="st-key-asklistrow-"] { border-top: 1px dashed #ccd9f3; padding-top: 6px; }
   [class*="st-key-idearow-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+  /* "Coming up" strip: one tile per occasion in the next 60 days, swipe sideways. */
+  .st-key-strip { overflow-x: auto !important; flex-wrap: nowrap !important;
+    padding-bottom: 6px; margin-bottom: 4px; scrollbar-width: thin; }
+  .st-key-strip button { min-width: 150px; max-width: 190px; height: 100%; padding: 8px 12px;
+    border-radius: 14px; border: 2px solid transparent; background: rgba(255,255,255,.7);
+    justify-content: flex-start; text-align: left; align-items: flex-start; }
+  .st-key-strip button[kind="primary"] { background: #fff; border-color: #3461c1; }
+  .st-key-strip button p { color: #1e2f55 !important; font-size: 13px; line-height: 1.35;
+    text-align: left; white-space: normal; }
+  .st-key-strip button p strong { font-size: 15.5px; }
+  .st-key-strip .stMarkdownColoredText strong { font-size: 11.5px; letter-spacing: .03em; }
+  .st-key-strip [class*="-fin"] button { opacity: .6; }
+  .gm-later { display: flex; gap: 10px; align-items: center; background: rgba(255,255,255,.65);
+    border-radius: 12px; padding: 9px 14px; margin-bottom: 6px; font-size: 14px; color: #1e2f55; }
+  .gm-later span { flex: 1; min-width: 0; }
+  .gm-later i { display: block; font-style: normal; color: #5d6e93; font-size: 12.5px; }
+  .gm-later small { color: #5d6e93; white-space: nowrap; }
   @media (max-width: 640px) {
     .gm-stat { min-width: 0; flex: 1 1 40%; max-width: none; padding: 8px 12px; }
     .gm-stat b { font-size: 20px; }
@@ -175,6 +193,50 @@ def board_stats(
     )
     bought = sum(i.purchased for i in rows)
     return Stats(len(recipients), covered, len(others), bought, len(rows) - bought)
+
+
+def days_away(days: int) -> str:
+    if days == 0:
+        return "today!"
+    if days == 1:
+        return "tomorrow"
+    return plural(days, "day")
+
+
+def tile_status(tile: Upcoming) -> str:
+    if tile.finished:
+        return "done"
+    if tile.total == 0:
+        return "card to send"
+    if tile.person is not None:
+        if tile.person.is_self:
+            return "your list"
+        return "covered" if tile.covered else "needs a gift"
+    return f"{tile.covered} of {tile.total} covered"
+
+
+def _icon(tile: Upcoming) -> str:
+    return "🎂" if tile.person is not None else "🎁"
+
+
+def tile_label(tile: Upcoming, today: date) -> str:
+    """Button text for a strip tile: date line, name, then days to go and status."""
+    when = f"✓ {tile.when:%a %b %-d}" if tile.finished else f"{tile.when:%a %b %-d}"
+    rest = (
+        tile_status(tile)
+        if tile.finished
+        else (f"{days_away((tile.when - today).days)} · {tile_status(tile)}")
+    )
+    return f":orange[**{when.upper()}**]  \n**{tile.title}**  \n{rest}"
+
+
+def upcoming_row_html(tile: Upcoming, today: date) -> str:
+    days = days_away((tile.when - today).days)
+    return (
+        f'<div class="gm-later">{_icon(tile)} <span><b>{html.escape(tile.title)}</b>'
+        f"<i>{html.escape(tile_status(tile))}</i></span>"
+        f"<small>{tile.when:%b %-d} · {days}</small></div>"
+    )
 
 
 def countdown_text(days: int, end: date) -> str:

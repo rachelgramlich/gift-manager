@@ -1,0 +1,127 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Option C</title>
+<style>
+:root{--bg:#b8cdf4;--panel:#fff;--side:#e8effc;--ink:#1e2f55;--muted:#5d6e93;--line:#ccd9f3;
+ --accent:#3461c1;--soft:#e1e9fb;--orange:#b4532a;--orange-soft:#fbe4da;--box:#a9bde6;
+ --green:#2f7d5b;--green-soft:#dff1e7}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 "Source Sans 3","Source Sans Pro",-apple-system,sans-serif;color:var(--ink);background:var(--bg)}
+.app{display:grid;grid-template-columns:270px 1fr;min-height:100vh}
+aside{background:var(--side);padding:28px 22px}
+.brand{font-size:20px;font-weight:700}.brand-sub{color:var(--muted);font-size:13px;margin-bottom:18px}
+.nav a{display:flex;gap:10px;padding:7px 12px;border-radius:8px;color:var(--ink);text-decoration:none;margin-bottom:2px}
+.nav a.on{background:#d6e2fa;font-weight:600}
+.lbl{font-size:14px;margin:22px 0 8px}
+.lbl small{display:block;color:var(--muted);font-size:12.5px}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{padding:5px 13px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:14px}
+.pill.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.sbtn{display:block;text-align:center;padding:8px;border-radius:8px;border:1px solid var(--line);background:#f4f7fe;margin-top:10px;font-size:14px}
+.small{color:var(--muted);font-size:12.5px;margin-top:18px}
+main{padding:30px 40px 60px;max-width:1240px}
+.topbar{display:none}
+h1{font-size:34px;margin:0 0 2px;letter-spacing:-.01em}
+.lede{color:var(--muted);margin:0 0 18px}
+.count{background:var(--accent);color:#fff;font-weight:700;padding:6px 12px;border-radius:10px;font-size:14px;white-space:nowrap}
+.count.soft{background:var(--soft);color:var(--accent)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.card{background:var(--panel);border-radius:14px;padding:14px 16px;box-shadow:0 1px 3px rgba(30,50,100,.07)}
+.card-h{display:flex;align-items:center;gap:10px}
+.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--soft);color:var(--accent);font-size:13px;flex:none}
+.card-h h3{margin:0;font-size:17px;flex:1}
+.tag{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.tag.cov{background:var(--soft);color:var(--accent)}
+.tag.need{background:var(--orange-soft);color:var(--orange)}
+.tag.you{background:var(--soft);color:var(--muted)}
+.tag.ok{background:var(--green-soft);color:var(--green)}
+.meta{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin:6px 0 8px 42px}
+.meta span{flex:1}
+.ck{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font-size:13.5px;white-space:nowrap}
+.box{width:17px;height:17px;border:1.5px solid var(--box);border-radius:5px;background:#fff;flex:none;position:relative;display:inline-block}
+.box.on{background:var(--accent);border-color:var(--accent)}
+.box.on::after{content:"✓";color:#fff;font-size:12px;position:absolute;left:3px;top:-2px}
+.bar{height:6px;background:var(--soft);border-radius:99px;margin:0 0 8px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.peek{color:var(--muted);font-size:13px;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toggle{background:var(--soft);color:var(--accent);font-weight:600;text-align:center;padding:7px;border-radius:9px;font-size:14px}
+.note{background:#fff8c5;border:1px solid #e9d97a;color:#5f5413;font-size:12.5px;padding:6px 10px;border-radius:7px;margin:8px 0}
+.why{background:#fff;border-radius:12px;padding:12px 16px;margin:0 0 18px;font-size:14px;border-left:4px solid var(--accent)}
+.why b{color:var(--accent)}
+.why ul{margin:4px 0 0;padding-left:18px}
+@media (max-width:700px){
+ .app{display:block}
+ aside{display:none}
+ main{padding:0 12px 40px}
+ .topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 4px 10px;font-weight:700;color:var(--ink)}
+ .topbar span{font-size:22px;color:var(--muted);font-weight:400}
+ h1{font-size:26px}
+ .grid{grid-template-columns:1fr;gap:12px}
+ .why{font-size:13px}
+ .desk{display:none!important}
+}
+@media (min-width:701px){.phone{display:none!important}}
+
+.strip{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px 14px}
+.tile{flex:none;width:150px;background:rgba(255,255,255,.7);border-radius:14px;padding:10px 12px;border:2px solid transparent}
+.tile.on{background:#fff;border-color:var(--accent)}
+.tile small{display:block;font-size:11.5px;font-weight:700;color:var(--orange);text-transform:uppercase}
+.tile b{display:block;font-size:15.5px;line-height:1.2;margin:2px 0}
+.tile span{font-size:12.5px;color:var(--muted)}
+.tile .dots{display:flex;gap:3px;margin-top:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--soft)}.dot.on{background:var(--accent)}.dot.need{background:var(--orange)}
+.tile.fin{opacity:.6}.tile.fin small{color:var(--green)}
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.head h1{margin:0}
+.stats{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.stat{background:#fff;border-radius:12px;padding:8px 14px}.stat b{font-size:20px;display:block}.stat span{color:var(--muted);font-size:12px}
+.later{margin-top:22px}
+.later h4{margin:0 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:.04em}
+.lrow{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.65);border-radius:12px;padding:9px 14px;margin-bottom:6px;font-size:14px}
+.lrow small{color:var(--muted);margin-left:auto;white-space:nowrap}.lrow span{flex:1;min-width:0}.lrow span i{display:block;font-style:normal;color:var(--muted);font-size:12.5px}
+@media (max-width:700px){.tile{width:132px}.stat{padding:6px 10px}.stat b{font-size:17px}}
+</style></head><body><div class="app">
+<aside>
+ <div class="brand">🎁 Gift Manager</div><div class="brand-sub">Household gift lists</div>
+ <div class="nav"><a class="on">🗓 Season board</a><a>👥 People</a><a>📅 Occasions</a><a>➤ Ask list</a><a>⚙ Setup</a></div>
+ <div class="lbl">Showing<small>Everything in the next 60 days (to Feb 15)</small></div>
+ <div class="lbl">Plan ahead<small>Open an occasion that's further off</small></div>
+ <div class="pills"><span class="pill">Easter</span><span class="pill">Sam's birthday</span><span class="pill">My birthday</span></div>
+ <div class="sbtn">Close past seasons</div><div class="sbtn">Open Notion hub ↗</div><div class="sbtn">Send feedback ↗</div>
+ <div class="small">Today: Thu Dec 17, 2026 · America/New_York</div>
+</aside><main><div class="topbar"><span>☰</span>🎁 Gift Manager<span></span></div>
+<div class="why"><b>Option C · Swipe strip + one board.</b> A row of date tiles across the top shows every occasion in
+the next 60 days, soonest first (swipe sideways on the phone). Tap a tile to switch the board below to
+it; the board itself stays exactly as it is today. A short "Also coming up" list sits under the cards.
+<ul><li>Each birthday gets its own tile.</li>
+<li>A finished occasion closes by itself: its tile greys out with a ✓ and slides to the end of the strip, and the board opens on the next one.</li></ul></div>
+<div class="strip">
+<div class="tile on"><small>Fri Dec 25</small><b>Christmas</b><span>8 days</span><div class="dots"><i class="dot on"></i><i class="dot on"></i><i class="dot on"></i><i class="dot need"></i><i class="dot need"></i></div></div>
+<div class="tile "><small>Mon Jan 18</small><b>Dad's birthday</b><span>32 days</span><div class="dots"><i class="dot need"></i></div></div>
+<div class="tile "><small>Wed Feb 3</small><b>Emma's birthday</b><span>48 days</span><div class="dots"><i class="dot on"></i></div></div>
+<div class="tile "><small>Sun Feb 14</small><b>Valentine's Day</b><span>59 days</span><div class="dots"><i class="dot need"></i></div></div>
+<div class="tile fin"><small>✓ Wed Dec 30</small><b>Mom's birthday</b><span>all done</span><div class="dots"><i class="dot on"></i></div></div>
+</div>
+<div class="head"><h1>Christmas 2026</h1><span class="count">8 days · Fri Dec 25</span></div>
+<div class="stats"><div class="stat"><b>3 / 5</b><span>covered or done</span></div><div class="stat"><b>2</b><span>bought</span></div><div class="stat"><b>1 / 5</b><span>cards sent</span></div></div>
+<div class="grid"><div class="card"><div class="card-h"><div class="av">Me</div><h3>Me · wish list</h3>
+<span class="tag you">Your list</span></div>
+<div class="meta"><span>0 bought · 3 ideas</span><span class="ck" style="flex:none"><i class="box"></i>Done</span></div>
+<div class="bar"><i style="width:0%"></i></div><div class="peek">Cozy wool socks · Dutch oven · Pottery class</div>
+<div class="toggle">Show 3 ideas ▾</div></div><div class="card"><div class="card-h"><div class="av">S</div><h3>Sam</h3>
+<span class="tag cov">Covered</span></div>
+<div class="meta"><span>1 bought · 2 ideas</span><span class="ck" style="flex:none"><i class="box"></i>Done</span></div>
+<div class="bar"><i style="width:33%"></i></div><div class="peek">Concert tickets · Salt Fat Acid Heat</div>
+<div class="toggle">Show 2 ideas + 1 bought ▾</div></div><div class="card"><div class="card-h"><div class="av">M</div><h3>Mom</h3>
+<span class="tag cov">Covered</span></div>
+<div class="meta"><span>1 bought · 1 idea</span><span class="ck" style="flex:none"><i class="box"></i>✉️ Card</span><span class="ck" style="flex:none"><i class="box"></i>Done</span></div>
+<div class="bar"><i style="width:50%"></i></div><div class="peek">Photo book of the grandkids</div>
+<div class="toggle">Show 1 idea + 1 bought ▾</div></div><div class="card"><div class="card-h"><div class="av">👥</div><h3>The Smiths</h3>
+<span class="tag need">Needs a gift</span></div>
+<div class="meta"><span>Group · 0 bought · 1 idea</span><span class="ck" style="flex:none"><i class="box"></i>Done</span></div>
+<div class="bar"><i style="width:0%"></i></div><div class="peek">Board game night bundle</div>
+<div class="toggle">Show 1 idea ▾</div></div></div>
+<div class="later"><h4>Also coming up</h4>
+<div class="lrow">🎂 <span><b>Dad's birthday</b><i>needs a gift</i></span><small>Jan 18 · 32 days</small></div>
+<div class="lrow">🎂 <span><b>Cousin Emma's birthday</b><i>covered</i></span><small>Feb 3 · 48 days</small></div>
+<div class="lrow">💌 <span><b>Valentine's Day</b><i>Sam needs a gift</i></span><small>Feb 14 · 59 days</small></div></div>
+</main></div></body></html>
