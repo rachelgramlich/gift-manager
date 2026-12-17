@@ -165,6 +165,17 @@ def test_done_is_per_occasion_and_year_and_keeps_ideas() -> None:
     assert store.list_people()[0].done_for == ()
 
 
+def test_set_all_done_ticks_everyone_including_self_and_can_undo() -> None:
+    from gift_manager.domain.board import is_done, set_all_done
+
+    me = Person("me", "Me", None, ("x",), is_self=True)
+    store = MemoryGiftStore(occasions=[XMAS], people=[me, SAM])
+    set_all_done(store, store.list_people(), XMAS, 2026, True)
+    assert all(is_done(p, XMAS, 2026) for p in store.list_people())
+    set_all_done(store, store.list_people(), XMAS, 2026, False)
+    assert [p.done_for for p in store.list_people()] == [(), ()]
+
+
 def test_card_only_list_excludes_gift_recipients_and_sorts_birthdays_by_date() -> None:
     from gift_manager.domain.board import card_only_for_occasion
 

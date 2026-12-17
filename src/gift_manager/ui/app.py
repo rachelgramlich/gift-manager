@@ -28,6 +28,7 @@ from gift_manager.domain.board import (
     is_done,
     recipients_for_occasion,
     run_season_closes,
+    set_all_done,
     set_card_sent,
     set_done,
     set_purchased,
@@ -419,7 +420,7 @@ def _recipient_card(recipient: Person, ideas: list[Idea], **ctx) -> None:
                 if card_tick != sent:
                     set_card_sent(store, recipient, occasion, year, card_tick)
                     st.rerun()
-            if not recipient.is_self and st.checkbox(
+            if st.checkbox(
                 "Done",
                 value=False,
                 key=f"done-{pid}-{occasion.occasion_id}-{year}",
@@ -634,7 +635,7 @@ def board_page() -> None:
             "</span></div>",
             unsafe_allow_html=True,
         )
-    done = [r for r in recipients if not r.is_self and is_done(r, occasion, year)]
+    done = [r for r in recipients if is_done(r, occasion, year)]
     active = [r for r in recipients if r not in done]
     card_people = card_only_for_occasion(people, occasion)
     stats = board_stats(recipients, grouped, done_ids={p.person_id for p in done})
@@ -672,6 +673,15 @@ def board_page() -> None:
             st.session_state["open_cards"] = set()
             st.session_state.pop("editing", None)
             st.rerun()
+        if active and st.button("✓ Mark all done", width="content", key="all-done"):
+            set_all_done(store, active, occasion, year, True)
+            st.rerun()
+    if recipients and not active:
+        with st.container(horizontal=True, vertical_alignment="center", key="alldone"):
+            st.success(f"🎉 All done for {done_label(occasion, year)}", width="stretch")
+            if st.button("Reopen all", key="reopen-all", width="content"):
+                set_all_done(store, done, occasion, year, False)
+                st.rerun()
     # One st.columns row per pair, so phones (where columns stack) keep the same order.
     for start in range(0, len(active), 2):
         cols = st.columns(2, gap="medium")
