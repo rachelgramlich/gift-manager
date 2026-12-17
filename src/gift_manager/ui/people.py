@@ -52,7 +52,7 @@ def _person_fields(
             occasions,
             p.card_occasion_ids,
             f"{key}-cards",
-            "Occasions they get a card for. Without a gift too, they show in the Card only list.",
+            "Occasions they get a card for. Without a gift too, they show in the Cards list.",
         )
     row = st.columns(2)
     with row[0]:
