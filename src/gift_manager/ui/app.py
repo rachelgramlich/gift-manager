@@ -19,6 +19,7 @@ if str(_SRC) not in sys.path:
 
 from gift_manager.config import get_settings
 from gift_manager.domain.board import (
+    Upcoming,
     archive_idea,
     board_ideas,
     card_only_for_occasion,
@@ -38,6 +39,7 @@ from gift_manager.domain.board import (
     shows_ask_from,
     sort_archived,
     unarchive_gift,
+    upcoming_occasions,
 )
 from gift_manager.domain.season import occasion_end_date
 from gift_manager.feedback import feedback_enabled, submit_feedback
@@ -57,13 +59,16 @@ from gift_manager.ui.view import (
     card_header_html,
     card_meta,
     card_row_html,
+    countdown_text,
     header_countdown,
     idea_peek,
     idea_subline,
     plural,
     stats_html,
     status_tag,
+    tile_label,
     toggle_label,
+    upcoming_row_html,
 )
 
 NOTION_HUB_URL = "https://app.notion.com/p/425eab9e05398143a195c4548b6b5aaa"
@@ -97,31 +102,31 @@ def _sidebar(
     with st.sidebar:
         if settings.demo_mode:
             st.info("Demo mode: sample data, nothing is saved to Notion.")
-        default = occasions[next_occasion_index(occasions, people, today)]
         by_id = {o.occasion_id: o for o in occasions}
-        if st.session_state.pop("move_on", False):
-            # The board was just finished: a fresh picker opens on the default, which is
-            # now whatever is up next.
-            st.session_state["picker_gen"] = st.session_state.get("picker_gen", 0) + 1
+        # The strip on the board covers the next 60 days. "Plan ahead" opens any occasion,
+        # e.g. a birthday in July. Tapping a strip tile clears it (new widget key).
         picked = st.pills(
-            "Occasion",
+            "Plan ahead",
             list(by_id),
-            default=default.occasion_id,
+            default=None,
             format_func=lambda oid: by_id[oid].name,
             key=f"occasion-{st.session_state.get('picker_gen', 0)}",
+            help="Open any occasion, even one more than 60 days away.",
         )
-        occasion = by_id.get(picked or "", default)
-        # Default to the next time this occasion comes around (Valentine's in Nov → next year).
-        year = int(
-            st.number_input(
-                "Year",
-                2000,
-                2100,
-                value=default_year(occasion, people, today),
-                step=1,
-                key=f"year-{occasion.occasion_id}",
+        occasion = by_id.get(picked or "")
+        year = None
+        if occasion is not None:
+            # Default to the next time this occasion comes around (Valentine's in Nov → next).
+            year = int(
+                st.number_input(
+                    "Year",
+                    2000,
+                    2100,
+                    value=default_year(occasion, people, today),
+                    step=1,
+                    key=f"year-{occasion.occasion_id}",
+                )
             )
-        )
         if st.button("Close past seasons", use_container_width=True):
             n = run_season_closes(store, today=today)
             st.toast(f"Archived {n} gift(s)." if n else "Nothing to close.")
@@ -416,6 +421,7 @@ def _recipient_card(recipient: Person, ideas: list[Idea], **ctx) -> None:
                 width="content",
             ):
                 set_done(store, recipient, occasion, year, True)
+                st.session_state["ticked"] = True
                 st.rerun()
         st.progress(sum(i.purchased for i in ideas) / len(ideas) if ideas else 0.0)
 
@@ -584,6 +590,30 @@ def _history(
             st.rerun()
 
 
+def _pick_tile(key: str) -> None:
+    st.session_state["tile"] = key
+    # A fresh "Plan ahead" picker, so the strip wins over an earlier sidebar pick.
+    st.session_state["picker_gen"] = st.session_state.get("picker_gen", 0) + 1
+
+
+def _strip(tiles: list[Upcoming], picked: Upcoming | None, today: date) -> None:
+    """Date tiles for the next 60 days, soonest first; swipe sideways on a phone."""
+    if not tiles:
+        st.caption("Nothing coming up in the next 60 days. Use Plan ahead in the menu.")
+        return
+    with st.container(horizontal=True, wrap=False, gap="small", key="strip"):
+        for i, tile in enumerate(tiles):
+            on = picked is not None and tile.key == picked.key
+            st.button(
+                tile_label(tile, today),
+                key=f"tile-{i}-{'on' if on else 'off'}{'-fin' if tile.finished else ''}",
+                type="primary" if on else "secondary",
+                on_click=_pick_tile,
+                args=(tile.key,),
+                width="content",
+            )
+
+
 def board_page() -> None:
     settings = get_settings()
     if not settings.demo_mode and not settings.notion_configured:
@@ -611,13 +641,45 @@ def board_page() -> None:
     if not occasions:
         st.warning("No active occasions. Add one on the Occasions page.")
         st.stop()
-    occasion, year = _sidebar(occasions, people, today, store, settings)
+    tiles = upcoming_occasions(occasions, people, today, ideas=ideas)
+    by_key = {t.key: t for t in tiles}
+    if st.session_state.pop("move_on", False):
+        st.session_state.pop("tile", None)
+    picked = by_key.get(st.session_state.get("tile", ""))
+    if st.session_state.pop("ticked", False) and picked and picked.finished:
+        # The last Done tick just finished the open occasion: move on to the next one.
+        st.session_state.pop("tile", None)
+        st.toast(f"🎉 {picked.title} is done. On to the next one!")
+        picked = None
+    if picked is None:
+        picked = next((t for t in tiles if not t.finished), None)
+
+    plan, plan_year = _sidebar(occasions, people, today, store, settings)
+    person: Person | None = None
+    if plan is not None and plan_year is not None:
+        occasion, year, picked = plan, plan_year, None
+    elif picked is not None:
+        occasion, year, person = picked.occasion, picked.year, picked.person
+    else:
+        occasion = occasions[next_occasion_index(occasions, people, today)]
+        year = default_year(occasion, people, today)
+
+    _strip(tiles, picked, today)
 
     recipients = recipients_for_occasion(people, occasion)
+    card_people = card_only_for_occasion(people, occasion)
+    if person is not None:
+        # A birthday tile is one person's birthday.
+        recipients = [r for r in recipients if r.person_id == person.person_id]
+        card_people = [p for p in card_people if p.person_id == person.person_id]
     grouped = board_ideas(ideas, occasion_id=occasion.occasion_id, year=year)
     head = st.columns([0.6, 0.4], vertical_alignment="center")
-    head[0].title(f"{occasion.name} {year}")
-    countdown = header_countdown(occasion, recipients, year=year, today=today)
+    title = picked.title if picked and person else f"{occasion.name} {year}"
+    head[0].title(title)
+    if picked is not None:
+        countdown = countdown_text((picked.when - today).days, picked.when)
+    else:
+        countdown = header_countdown(occasion, recipients, year=year, today=today)
     if countdown:
         head[1].markdown(
             f'<div style="text-align:right"><span class="gm-count">{html.escape(countdown)}'
@@ -626,7 +688,6 @@ def board_page() -> None:
         )
     done = [r for r in recipients if is_done(r, occasion, year)]
     active = [r for r in recipients if r not in done]
-    card_people = card_only_for_occasion(people, occasion)
     stats = board_stats(recipients, grouped, done_ids={p.person_id for p in done})
     card_tracked = card_people + [r for r in recipients if gets_card(r, occasion)]
     stats = replace(
@@ -636,7 +697,7 @@ def board_page() -> None:
     )
     st.markdown(stats_html(stats), unsafe_allow_html=True)
 
-    if not recipients:
+    if not recipients and not card_people:
         st.info(
             f"Nobody is set up for {occasion.name}. On the People page, add "
             f"{occasion.name} to someone's Gift occasions."
@@ -674,13 +735,15 @@ def board_page() -> None:
         ):
             set_closed(store, occasion, year, True)
             st.session_state["move_on"] = True
-            st.toast(f"🎉 {done_label(occasion, year)} is done. On to the next one!")
+            st.toast(f"🎉 {title} is done. On to the next one!")
             st.rerun()
     if finished:
         with st.container(horizontal=True, vertical_alignment="center", key="alldone"):
             why = "is marked done" if closed else "is done for everyone"
+            if person is not None:
+                why = "is done"
             st.success(
-                f"🎉 {done_label(occasion, year)} {why}, so the board opens on the next occasion.",
+                f"🎉 {title} {why}, so the board opens on the next occasion.",
                 width="stretch",
             )
             if closed and st.button("Reopen", key="reopen-occasion", width="content"):
@@ -696,6 +759,11 @@ def board_page() -> None:
         _card_only_section(card_people, ctx)
     if done:
         _done_section(done, grouped, ctx)
+    later = [t for t in tiles if not t.finished and t != picked]
+    if later:
+        st.markdown('<div class="gm-done-h">Also coming up</div>', unsafe_allow_html=True)
+        for tile in later:
+            st.markdown(upcoming_row_html(tile, today), unsafe_allow_html=True)
 
     _history(
         store,
