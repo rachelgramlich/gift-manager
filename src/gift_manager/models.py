@@ -17,6 +17,7 @@ class Occasion:
     active: bool = True
     notion_url: str = ""
     notes: str = ""
+    closed_for: tuple[str, ...] = ()  # "Closed for" years marked done by hand, e.g. "2026"
 
 
 @dataclass(frozen=True)

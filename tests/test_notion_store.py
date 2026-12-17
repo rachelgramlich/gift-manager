@@ -404,3 +404,16 @@ def test_notion_update_archived_gift(fake) -> None:
     assert kwargs["page_id"] == "g1"
     assert kwargs["properties"]["Year"] == {"number": 2025.0}
     assert kwargs["properties"]["Given on"] == {"date": {"start": "2025-12-25"}}
+
+
+def test_occasion_reads_closed_for_and_tolerates_missing_column() -> None:
+    from gift_manager.integrations.notion.mappers import page_to_occasion
+
+    page = {
+        "id": "o1",
+        "properties": {
+            "Closed for": {"type": "multi_select", "multi_select": [{"name": "2026"}]},
+        },
+    }
+    assert page_to_occasion(page).closed_for == ("2026",)
+    assert page_to_occasion({"id": "o2", "properties": {}}).closed_for == ()

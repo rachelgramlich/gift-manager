@@ -28,6 +28,10 @@ just check     # lint + format check + tests (also runs on git push and in CI)
 - You can archive an idea by hand when it's no longer relevant (✎ → Archive).
 - Tick **Done** on a person to check them off for this occasion and year, even with ideas
   left; they move to a "Done" list at the bottom (stored in People → Done for).
+- The board opens on whichever occasion comes up next. A holiday moves on when its date passes,
+  when everyone on it is ticked Done, or when you press **✓ Mark Christmas done** (stored in
+  Occasions → Closed for; **Reopen** undoes it). Birthdays go by each person's next birthday:
+  one ticked Done (or past) is skipped, so the Birthday board comes back for the next birthday.
 
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Notion IDs:
 [docs/NOTION_SETUP.md](docs/NOTION_SETUP.md) · Setup & deploy:
