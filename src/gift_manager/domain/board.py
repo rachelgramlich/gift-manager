@@ -82,13 +82,8 @@ def set_done(store: GiftStore, person: Person, occasion: Occasion, year: int, do
     _set_label(store, person, done_label(occasion, year), done)
 
 
-def set_all_done(
-    store: GiftStore, people: list[Person], occasion: Occasion, year: int, done: bool
-) -> None:
-    """Tick/untick everyone on an occasion at once; skips people already in that state."""
-    for person in people:
-        if is_done(person, occasion, year) != done:
-            set_done(store, person, occasion, year, done)
+def everyone_done(recipients: list[Person], occasion: Occasion, year: int) -> bool:
+    return bool(recipients) and all(is_done(r, occasion, year) for r in recipients)
 
 
 def is_closed(occasion: Occasion, year: int) -> bool:
@@ -106,20 +101,24 @@ def set_closed(store: GiftStore, occasion: Occasion, year: int, closed: bool) ->
 def next_occasion_index(occasions: list[Occasion], people: list[Person], today: date) -> int:
     """Index of the occasion coming up soonest (wraps into next year).
 
-    An occasion moves on when its date has passed, or when you mark it done by hand:
-    a holiday via "Mark all done" (Closed for), a birthday by ticking that person Done.
-    Ticking everyone on a holiday one by one does not move it on.
+    An occasion moves on when its date has passed, when everyone on it is ticked Done, or
+    when you mark the holiday itself done (Closed for). Birthdays go person by person:
+    a birthday that's past or ticked Done is skipped.
     """
 
     def soonest(occ: Occasion) -> int:
         birthday = occ.date_source == "person_birthday"
+        recipients = recipients_for_occasion(people, occ)
         best = 10_000
-        for person in recipients_for_occasion(people, occ) or [Person("", "")]:
+        for person in recipients or [Person("", "")]:
             for year in (today.year, today.year + 1):
                 end = occasion_end_date(occasion=occ, person=person, year=year)
                 if not end or end < today:
                     continue
-                if is_closed(occ, year) or (birthday and is_done(person, occ, year)):
+                if birthday:
+                    if is_done(person, occ, year):
+                        continue
+                elif is_closed(occ, year) or everyone_done(recipients, occ, year):
                     continue
                 best = min(best, (end - today).days)
                 break

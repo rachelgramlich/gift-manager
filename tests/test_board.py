@@ -165,32 +165,26 @@ def test_done_is_per_occasion_and_year_and_keeps_ideas() -> None:
     assert store.list_people()[0].done_for == ()
 
 
-def test_set_all_done_ticks_everyone_including_self_and_can_undo() -> None:
-    from gift_manager.domain.board import is_done, set_all_done
-
-    me = Person("me", "Me", None, ("x",), is_self=True)
-    store = MemoryGiftStore(occasions=[XMAS], people=[me, SAM])
-    set_all_done(store, store.list_people(), XMAS, 2026, True)
-    assert all(is_done(p, XMAS, 2026) for p in store.list_people())
-    set_all_done(store, store.list_people(), XMAS, 2026, False)
-    assert [p.done_for for p in store.list_people()] == [(), ()]
-
-
-def test_holiday_moves_on_only_when_marked_done_by_hand() -> None:
-    from gift_manager.domain.board import next_occasion_index, set_all_done, set_closed
+def test_holiday_moves_on_when_everyone_is_done_or_marked_done_or_past() -> None:
+    from gift_manager.domain.board import everyone_done, next_occasion_index, set_closed, set_done
 
     val = Occasion("v", "Valentine's Day", "fixed", month=2, day=14)
+    me = Person("me", "Me", None, ("x", "v"), is_self=True)
     sam = Person("sam", "Sam", None, ("x", "v"))
-    store = MemoryGiftStore(occasions=[XMAS, val], people=[sam])
+    store = MemoryGiftStore(occasions=[XMAS, val], people=[me, sam])
     today = date(2026, 12, 17)
 
     def nxt() -> int:
         return next_occasion_index(store.list_occasions(), store.list_people(), today)
 
     assert nxt() == 0
-    set_all_done(store, store.list_people(), XMAS, 2026, True)
-    assert nxt() == 0  # everyone ticked, but not marked done: Christmas stays up
-    set_closed(store, store.list_occasions()[0], 2026, True)
+    set_done(store, me, XMAS, 2026, True)
+    assert nxt() == 0  # Sam still open
+    set_done(store, store.list_people()[1], XMAS, 2026, True)
+    assert everyone_done(store.list_people(), XMAS, 2026) and nxt() == 1  # closes itself
+    set_done(store, store.list_people()[1], XMAS, 2026, False)
+    assert nxt() == 0
+    set_closed(store, store.list_occasions()[0], 2026, True)  # holiday marked done by hand
     assert store.list_occasions()[0].closed_for == ("2026",) and nxt() == 1
     set_closed(store, store.list_occasions()[0], 2026, False)
     assert nxt() == 0

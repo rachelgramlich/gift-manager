@@ -49,7 +49,7 @@ the idea is moved to Notion's trash. Unpurchased ideas are never auto-archived.
 ### `[GLM] Occasions`
 Occasion (title) · Date source (select: `fixed` | `person_birthday`) · Month · Day (number) ·
 Active (checkbox) · Notes · Closed for (multi-select of years, e.g. `2026`: holiday marked
-done with "Mark all done", so the board opens on the next occasion; optional, the app reads
+done with "Mark <holiday> done", so the board opens on the next occasion; optional, the app reads
 it as empty when the column is missing)
 
 ### `[GLM] People`
