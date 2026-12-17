@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 from gift_manager.domain.board import (
@@ -354,3 +355,33 @@ def test_upcoming_finished_tiles_go_last() -> None:
     closed = Occasion("x", "Christmas", "fixed", month=12, day=25, closed_for=("2026",))
     tiles = upcoming_occasions([closed], [Person("ann", "Ann", None, ("x",))], date(2026, 12, 17))
     assert tiles[0].finished
+
+
+def test_a_missing_card_keeps_the_occasion_open() -> None:
+    from gift_manager.domain.board import next_occasion_index, upcoming_occasions
+
+    today = date(2026, 12, 17)
+    val = Occasion("v", "Valentine's Day", "fixed", month=2, day=14)
+    mom = Person("mom", "Mom", None, ("x",), card_occasion_ids=("x",), done_for=("Christmas 2026",))
+    pat = Person("pat", "Mrs. Patel", None, (), card_occasion_ids=("x",))
+    sam = Person("sam", "Sam", None, ("v",))
+    people = [mom, pat, sam]
+    assert next_occasion_index([XMAS, val], people, today) == 0
+    assert not upcoming_occasions([XMAS], people, today)[0].finished
+    mom = replace(mom, done_for=("Christmas 2026", "Christmas 2026 card"))
+    assert next_occasion_index([XMAS, val], [mom, pat, sam], today) == 0
+    pat = replace(pat, done_for=("Christmas 2026 card",))
+    assert next_occasion_index([XMAS, val], [mom, pat, sam], today) == 1
+    assert upcoming_occasions([XMAS], [mom, pat, sam], today)[0].finished
+
+
+def test_birthdays_come_back_every_year() -> None:
+    from gift_manager.domain.board import upcoming_occasions
+
+    dad = Person("dad", "Dad", date(1958, 1, 18), ("b",), done_for=("Birthday 2026",))
+    tiles = upcoming_occasions([BDAY], [dad], date(2026, 12, 17))
+    assert [(t.title, t.year, t.when, t.finished) for t in tiles] == [
+        ("Dad's birthday", 2027, date(2027, 1, 18), False)
+    ]
+    tiles = upcoming_occasions([BDAY], [dad], date(2027, 12, 17))
+    assert [(t.year, t.finished) for t in tiles] == [(2028, False)]

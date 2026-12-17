@@ -20,11 +20,11 @@ if str(_SRC) not in sys.path:
 from gift_manager.config import get_settings
 from gift_manager.domain.board import (
     Upcoming,
+    all_finished,
     archive_idea,
     board_ideas,
     card_only_for_occasion,
     done_label,
-    everyone_done,
     gets_card,
     is_card_sent,
     is_closed,
@@ -413,6 +413,7 @@ def _recipient_card(recipient: Person, ideas: list[Idea], **ctx) -> None:
                 )
                 if card_tick != sent:
                     set_card_sent(store, recipient, occasion, year, card_tick)
+                    st.session_state["ticked"] = True
                     st.rerun()
             if st.checkbox(
                 "Done",
@@ -485,6 +486,7 @@ def _card_only_section(card_people: list[Person], ctx: dict) -> None:
                 )
             if ticked != sent:
                 set_card_sent(ctx["store"], person, occasion, year, ticked)
+                st.session_state["ticked"] = True
                 st.rerun()
 
 
@@ -511,6 +513,19 @@ def _done_section(done: list[Person], grouped: dict[str, list[Idea]], ctx: dict)
                     unsafe_allow_html=True,
                     width="stretch",
                 )
+                if gets_card(person, occasion):
+                    # Done people can still owe a card; the occasion stays open until it's sent.
+                    sent = is_card_sent(person, occasion, year)
+                    card_tick = st.checkbox(
+                        "✉️ Card sent",
+                        value=sent,
+                        key=f"donecard-{pid}-{occasion.occasion_id}-{year}",
+                        width="content",
+                    )
+                    if card_tick != sent:
+                        set_card_sent(ctx["store"], person, occasion, year, card_tick)
+                        st.session_state["ticked"] = True
+                        st.rerun()
                 if st.button("Undo", key=f"undo-{pid}", type="tertiary", width="content"):
                     set_done(ctx["store"], person, occasion, year, False)
                     st.rerun()
@@ -719,7 +734,7 @@ def board_page() -> None:
     # on by themselves. Birthdays have no holiday-level close: each birthday is its own event.
     birthday = occasion.date_source == "person_birthday"
     closed = not birthday and is_closed(occasion, year)
-    finished = closed or everyone_done(recipients, occasion, year)
+    finished = closed or all_finished(recipients, card_people, occasion, year)
     with st.container(horizontal=True, key="cardtools"):
         if st.button("Expand all", width="content"):
             st.session_state["open_cards"] = {r.person_id for r in active}
@@ -739,7 +754,7 @@ def board_page() -> None:
             st.rerun()
     if finished:
         with st.container(horizontal=True, vertical_alignment="center", key="alldone"):
-            why = "is marked done" if closed else "is done for everyone"
+            why = "is marked done" if closed else "is done: every gift ticked and every card sent"
             if person is not None:
                 why = "is done"
             st.success(

@@ -86,6 +86,17 @@ def everyone_done(recipients: list[Person], occasion: Occasion, year: int) -> bo
     return bool(recipients) and all(is_done(r, occasion, year) for r in recipients)
 
 
+def all_finished(gift: list[Person], cards: list[Person], occasion: Occasion, year: int) -> bool:
+    """Everyone's gift is ticked Done AND every card is sent (card-only people, plus gift
+    people who also get a card). A missing card keeps the occasion open."""
+    tracked = [*cards, *(p for p in gift if gets_card(p, occasion))]
+    if not gift and not tracked:
+        return False
+    return all(is_done(p, occasion, year) for p in gift) and all(
+        is_card_sent(p, occasion, year) for p in tracked
+    )
+
+
 def is_closed(occasion: Occasion, year: int) -> bool:
     """A holiday you marked done by hand for that year (birthdays use per-person Done)."""
     return str(year) in occasion.closed_for
@@ -101,14 +112,15 @@ def set_closed(store: GiftStore, occasion: Occasion, year: int, closed: bool) ->
 def next_occasion_index(occasions: list[Occasion], people: list[Person], today: date) -> int:
     """Index of the occasion coming up soonest (wraps into next year).
 
-    An occasion moves on when its date has passed, when everyone on it is ticked Done, or
-    when you mark the holiday itself done (Closed for). Birthdays go person by person:
-    a birthday that's past or ticked Done is skipped.
+    An occasion moves on when its date has passed, when everyone on it is ticked Done and
+    every card is sent, or when you mark the holiday itself done (Closed for). Birthdays go
+    person by person: a birthday that's past, or ticked Done with its card sent, is skipped.
     """
 
     def soonest(occ: Occasion) -> int:
         birthday = occ.date_source == "person_birthday"
         recipients = recipients_for_occasion(people, occ)
+        cards = card_only_for_occasion(people, occ)
         best = 10_000
         for person in recipients or [Person("", "")]:
             for year in (today.year, today.year + 1):
@@ -116,9 +128,9 @@ def next_occasion_index(occasions: list[Occasion], people: list[Person], today: 
                 if not end or end < today:
                     continue
                 if birthday:
-                    if is_done(person, occ, year):
+                    if all_finished([person], [], occ, year):
                         continue
-                elif is_closed(occ, year) or everyone_done(recipients, occ, year):
+                elif is_closed(occ, year) or all_finished(recipients, cards, occ, year):
                     continue
                 best = min(best, (end - today).days)
                 break
@@ -181,8 +193,8 @@ def upcoming_occasions(
     """Everything happening in the next `days` days: soonest first, finished ones last.
 
     Holidays are one tile each. Birthdays get a tile per person (gift or card-only). A holiday
-    is finished once everyone on it is ticked Done or you mark it done; a birthday once that
-    person is ticked Done (or, for a card-only person, once the card is sent).
+    is finished once everyone on it is ticked Done and every card is sent, or you mark it
+    done; a birthday once that person is ticked Done and their card (if any) is sent.
     """
     ideas = ideas or []
     last = date.fromordinal(today.toordinal() + days)
@@ -198,9 +210,7 @@ def upcoming_occasions(
                 # Like the board's "covered" stat, your own wish list doesn't count.
                 others = [p for p in gift if not p.is_self]
                 covered = sum(_covered(p, occ, year, ideas) for p in others)
-                done = is_closed(occ, year) or everyone_done(gift, occ, year)
-                if not gift:
-                    done = done or all(is_card_sent(p, occ, year) for p in cards)
+                done = is_closed(occ, year) or all_finished(gift, cards, occ, year)
                 tiles.append(Upcoming(occ, year, when, None, done, covered, len(others)))
                 continue
             for person in [*gift, *cards]:
@@ -208,10 +218,11 @@ def upcoming_occasions(
                 if not when or not today <= when <= last:
                     continue
                 if person in gift:
-                    done = is_done(person, occ, year)
+                    done = all_finished([person], [], occ, year)
                     covered, total = int(_covered(person, occ, year, ideas)), 1
                 else:
-                    done, covered, total = is_card_sent(person, occ, year), 0, 0
+                    done = all_finished([], [person], occ, year)
+                    covered, total = 0, 0
                 tiles.append(Upcoming(occ, year, when, person, done, covered, total))
     tiles.sort(key=lambda t: (t.finished, t.when, t.title.lower()))
     return tiles
