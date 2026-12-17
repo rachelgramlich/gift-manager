@@ -91,6 +91,28 @@ def set_all_done(
             set_done(store, person, occasion, year, done)
 
 
+def next_occasion_index(occasions: list[Occasion], people: list[Person], today: date) -> int:
+    """Index of the occasion coming up soonest for anyone on its list (wraps into next year).
+
+    People already ticked Done for that year are skipped, so once everyone on an occasion
+    is done it moves on and the board opens on whatever comes next.
+    """
+
+    def soonest(occ: Occasion) -> int:
+        best = 10_000
+        for person in recipients_for_occasion(people, occ) or [Person("", "")]:
+            for year in (today.year, today.year + 1):
+                end = occasion_end_date(occasion=occ, person=person, year=year)
+                if end and end >= today and not is_done(person, occ, year):
+                    best = min(best, (end - today).days)
+                    break
+        return best
+
+    if not occasions:
+        return 0
+    return min(range(len(occasions)), key=lambda i: soonest(occasions[i]))
+
+
 def card_label(occasion: Occasion, year: int) -> str:
     """Card-sent tag, e.g. "Christmas 2026 card" (never collides with the gift Done tag)."""
     return f"{done_label(occasion, year)} card"

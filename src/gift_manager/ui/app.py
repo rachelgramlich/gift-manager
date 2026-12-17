@@ -26,6 +26,7 @@ from gift_manager.domain.board import (
     gets_card,
     is_card_sent,
     is_done,
+    next_occasion_index,
     recipients_for_occasion,
     run_season_closes,
     set_all_done,
@@ -75,24 +76,6 @@ def _today(tz: str) -> date:
     return datetime.now(ZoneInfo(tz)).date()
 
 
-def next_occasion_index(occasions: list[Occasion], people: list[Person], today: date) -> int:
-    """Index of the occasion coming up soonest for anyone on its list (wraps into next year)."""
-
-    def soonest(occ: Occasion) -> int:
-        best = 10_000
-        for person in recipients_for_occasion(people, occ) or [Person("", "")]:
-            for year in (today.year, today.year + 1):
-                end = occasion_end_date(occasion=occ, person=person, year=year)
-                if end and end >= today:
-                    best = min(best, (end - today).days)
-                    break
-        return best
-
-    if not occasions:
-        return 0
-    return min(range(len(occasions)), key=lambda i: soonest(occasions[i]))
-
-
 def default_year(occasion: Occasion, people: list[Person], today: date) -> int:
     """This year if the occasion is still ahead for anyone on its list, else next year."""
     for person in recipients_for_occasion(people, occasion) or [Person("", "")]:
@@ -114,12 +97,16 @@ def _sidebar(
             st.info("Demo mode: sample data, nothing is saved to Notion.")
         default = occasions[next_occasion_index(occasions, people, today)]
         by_id = {o.occasion_id: o for o in occasions}
+        if st.session_state.pop("move_on", False):
+            # "Mark all done" just finished the board: a fresh picker opens on the default,
+            # which is now whatever is up next.
+            st.session_state["picker_gen"] = st.session_state.get("picker_gen", 0) + 1
         picked = st.pills(
             "Occasion",
             list(by_id),
             default=default.occasion_id,
             format_func=lambda oid: by_id[oid].name,
-            key="occasion",
+            key=f"occasion-{st.session_state.get('picker_gen', 0)}",
         )
         occasion = by_id.get(picked or "", default)
         # Default to the next time this occasion comes around (Valentine's in Nov → next year).
@@ -675,10 +662,16 @@ def board_page() -> None:
             st.rerun()
         if active and st.button("✓ Mark all done", width="content", key="all-done"):
             set_all_done(store, active, occasion, year, True)
+            st.session_state["move_on"] = True
+            st.toast(f"🎉 {done_label(occasion, year)} is done. On to the next one!")
             st.rerun()
     if recipients and not active:
         with st.container(horizontal=True, vertical_alignment="center", key="alldone"):
-            st.success(f"🎉 All done for {done_label(occasion, year)}", width="stretch")
+            st.success(
+                f"🎉 All done for {done_label(occasion, year)}. The board now opens on "
+                "the next occasion.",
+                width="stretch",
+            )
             if st.button("Reopen all", key="reopen-all", width="content"):
                 set_all_done(store, done, occasion, year, False)
                 st.rerun()

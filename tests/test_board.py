@@ -176,6 +176,20 @@ def test_set_all_done_ticks_everyone_including_self_and_can_undo() -> None:
     assert [p.done_for for p in store.list_people()] == [(), ()]
 
 
+def test_finished_occasion_moves_on_to_the_next_one() -> None:
+    from gift_manager.domain.board import next_occasion_index, set_all_done
+
+    val = Occasion("v", "Valentine's Day", "fixed", month=2, day=14)
+    sam = Person("sam", "Sam", None, ("x", "v"))
+    store = MemoryGiftStore(occasions=[XMAS, val], people=[sam])
+    today = date(2026, 12, 17)
+    assert next_occasion_index([XMAS, val], store.list_people(), today) == 0
+    set_all_done(store, store.list_people(), XMAS, 2026, True)
+    assert next_occasion_index([XMAS, val], store.list_people(), today) == 1
+    set_all_done(store, store.list_people(), XMAS, 2026, False)
+    assert next_occasion_index([XMAS, val], store.list_people(), today) == 0
+
+
 def test_card_only_list_excludes_gift_recipients_and_sorts_birthdays_by_date() -> None:
     from gift_manager.domain.board import card_only_for_occasion
 
