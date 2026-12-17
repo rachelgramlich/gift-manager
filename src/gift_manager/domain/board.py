@@ -82,6 +82,15 @@ def set_done(store: GiftStore, person: Person, occasion: Occasion, year: int, do
     _set_label(store, person, done_label(occasion, year), done)
 
 
+def set_all_done(
+    store: GiftStore, people: list[Person], occasion: Occasion, year: int, done: bool
+) -> None:
+    """Tick/untick everyone on an occasion at once; skips people already in that state."""
+    for person in people:
+        if is_done(person, occasion, year) != done:
+            set_done(store, person, occasion, year, done)
+
+
 def card_label(occasion: Occasion, year: int) -> str:
     """Card-sent tag, e.g. "Christmas 2026 card" (never collides with the gift Done tag)."""
     return f"{done_label(occasion, year)} card"
