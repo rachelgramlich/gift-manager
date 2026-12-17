@@ -93,6 +93,12 @@ class MemoryGiftStore(GiftStore):
             for p in self.people
         ]
 
+    def set_closed_for(self, occasion_id: str, years: tuple[str, ...]) -> None:
+        self.occasions = [
+            replace(o, closed_for=tuple(years)) if o.occasion_id == occasion_id else o
+            for o in self.occasions
+        ]
+
     def delete_ideas(self, idea_ids: list[str]) -> None:
         for idea_id in idea_ids:
             self.ideas.pop(idea_id, None)

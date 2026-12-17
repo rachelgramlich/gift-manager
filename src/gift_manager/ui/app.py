@@ -25,12 +25,14 @@ from gift_manager.domain.board import (
     done_label,
     gets_card,
     is_card_sent,
+    is_closed,
     is_done,
     next_occasion_index,
     recipients_for_occasion,
     run_season_closes,
     set_all_done,
     set_card_sent,
+    set_closed,
     set_done,
     set_purchased,
     shows_ask_from,
@@ -652,6 +654,10 @@ def board_page() -> None:
         "occ_names": {o.occasion_id: o.name for o in occasions},
         "all_people_by_id": {p.person_id: p for p in store.list_people(active_only=False)},
     }
+    # A holiday is finished only when marked done by hand; a birthday board when everyone
+    # on it is ticked (each birthday is its own event). Past dates move on by themselves.
+    birthday = occasion.date_source == "person_birthday"
+    finished = (bool(recipients) and not active) if birthday else is_closed(occasion, year)
     with st.container(horizontal=True, key="cardtools"):
         if st.button("Expand all", width="content"):
             st.session_state["open_cards"] = {r.person_id for r in active}
@@ -660,20 +666,24 @@ def board_page() -> None:
             st.session_state["open_cards"] = set()
             st.session_state.pop("editing", None)
             st.rerun()
-        if active and st.button("✓ Mark all done", width="content", key="all-done"):
+        if not finished and st.button("✓ Mark all done", width="content", key="all-done"):
             set_all_done(store, active, occasion, year, True)
+            if not birthday:
+                set_closed(store, occasion, year, True)
             st.session_state["move_on"] = True
             st.toast(f"🎉 {done_label(occasion, year)} is done. On to the next one!")
             st.rerun()
-    if recipients and not active:
+    if finished:
         with st.container(horizontal=True, vertical_alignment="center", key="alldone"):
             st.success(
-                f"🎉 All done for {done_label(occasion, year)}. The board now opens on "
+                f"🎉 {done_label(occasion, year)} is marked done, so the board opens on "
                 "the next occasion.",
                 width="stretch",
             )
             if st.button("Reopen all", key="reopen-all", width="content"):
                 set_all_done(store, done, occasion, year, False)
+                if not birthday:
+                    set_closed(store, occasion, year, False)
                 st.rerun()
     # One st.columns row per pair, so phones (where columns stack) keep the same order.
     for start in range(0, len(active), 2):

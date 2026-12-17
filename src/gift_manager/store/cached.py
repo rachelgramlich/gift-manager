@@ -82,6 +82,10 @@ class CachedGiftStore(GiftStore):
         self.clear()
         self._inner.set_done_for(person_id, labels)
 
+    def set_closed_for(self, occasion_id: str, years: tuple[str, ...]) -> None:
+        self.clear()
+        self._inner.set_closed_for(occasion_id, years)
+
     def delete_ideas(self, idea_ids: list[str]) -> None:
         self.clear()
         self._inner.delete_ideas(idea_ids)

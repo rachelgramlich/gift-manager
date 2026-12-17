@@ -39,6 +39,7 @@ def page_to_occasion(page: dict[str, Any]) -> Occasion:
         active=_checkbox(props, "Active", True),
         notion_url=str(page.get("url") or ""),
         notes=nc.plain_text(props.get("Notes")),
+        closed_for=tuple(nc.multi_select_names(props.get("Closed for"))),
     )
 
 

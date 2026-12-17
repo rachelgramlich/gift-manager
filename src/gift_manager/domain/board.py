@@ -91,21 +91,38 @@ def set_all_done(
             set_done(store, person, occasion, year, done)
 
 
-def next_occasion_index(occasions: list[Occasion], people: list[Person], today: date) -> int:
-    """Index of the occasion coming up soonest for anyone on its list (wraps into next year).
+def is_closed(occasion: Occasion, year: int) -> bool:
+    """A holiday you marked done by hand for that year (birthdays use per-person Done)."""
+    return str(year) in occasion.closed_for
 
-    People already ticked Done for that year are skipped, so once everyone on an occasion
-    is done it moves on and the board opens on whatever comes next.
+
+def set_closed(store: GiftStore, occasion: Occasion, year: int, closed: bool) -> None:
+    years = [y for y in occasion.closed_for if y != str(year)]
+    if closed:
+        years.append(str(year))
+    store.set_closed_for(occasion.occasion_id, tuple(years))
+
+
+def next_occasion_index(occasions: list[Occasion], people: list[Person], today: date) -> int:
+    """Index of the occasion coming up soonest (wraps into next year).
+
+    An occasion moves on when its date has passed, or when you mark it done by hand:
+    a holiday via "Mark all done" (Closed for), a birthday by ticking that person Done.
+    Ticking everyone on a holiday one by one does not move it on.
     """
 
     def soonest(occ: Occasion) -> int:
+        birthday = occ.date_source == "person_birthday"
         best = 10_000
         for person in recipients_for_occasion(people, occ) or [Person("", "")]:
             for year in (today.year, today.year + 1):
                 end = occasion_end_date(occasion=occ, person=person, year=year)
-                if end and end >= today and not is_done(person, occ, year):
-                    best = min(best, (end - today).days)
-                    break
+                if not end or end < today:
+                    continue
+                if is_closed(occ, year) or (birthday and is_done(person, occ, year)):
+                    continue
+                best = min(best, (end - today).days)
+                break
         return best
 
     if not occasions:

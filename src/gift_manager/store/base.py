@@ -44,6 +44,10 @@ class GiftStore(Protocol):
         """Replace a person's "Done for" labels (e.g. ("Christmas 2026",))."""
         ...
 
+    def set_closed_for(self, occasion_id: str, years: tuple[str, ...]) -> None:
+        """Replace an occasion's "Closed for" years (holidays marked done by hand)."""
+        ...
+
     def delete_ideas(self, idea_ids: list[str]) -> None:
         """Remove ideas from the active list (Notion: move to trash, recoverable)."""
         ...

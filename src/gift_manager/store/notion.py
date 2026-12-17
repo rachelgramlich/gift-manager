@@ -129,6 +129,11 @@ class NotionGiftStore(GiftStore):
             page_id=person_id, properties={"Done for": nc.multi_select_prop(list(labels))}
         )
 
+    def set_closed_for(self, occasion_id: str, years: tuple[str, ...]) -> None:
+        self._client.pages.update(
+            page_id=occasion_id, properties={"Closed for": nc.multi_select_prop(list(years))}
+        )
+
     def delete_ideas(self, idea_ids: list[str]) -> None:
         for idea_id in idea_ids:
             self._client.pages.update(page_id=idea_id, in_trash=True)

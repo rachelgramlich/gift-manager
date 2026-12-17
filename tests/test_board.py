@@ -176,18 +176,43 @@ def test_set_all_done_ticks_everyone_including_self_and_can_undo() -> None:
     assert [p.done_for for p in store.list_people()] == [(), ()]
 
 
-def test_finished_occasion_moves_on_to_the_next_one() -> None:
-    from gift_manager.domain.board import next_occasion_index, set_all_done
+def test_holiday_moves_on_only_when_marked_done_by_hand() -> None:
+    from gift_manager.domain.board import next_occasion_index, set_all_done, set_closed
 
     val = Occasion("v", "Valentine's Day", "fixed", month=2, day=14)
     sam = Person("sam", "Sam", None, ("x", "v"))
     store = MemoryGiftStore(occasions=[XMAS, val], people=[sam])
     today = date(2026, 12, 17)
-    assert next_occasion_index([XMAS, val], store.list_people(), today) == 0
+
+    def nxt() -> int:
+        return next_occasion_index(store.list_occasions(), store.list_people(), today)
+
+    assert nxt() == 0
     set_all_done(store, store.list_people(), XMAS, 2026, True)
-    assert next_occasion_index([XMAS, val], store.list_people(), today) == 1
-    set_all_done(store, store.list_people(), XMAS, 2026, False)
-    assert next_occasion_index([XMAS, val], store.list_people(), today) == 0
+    assert nxt() == 0  # everyone ticked, but not marked done: Christmas stays up
+    set_closed(store, store.list_occasions()[0], 2026, True)
+    assert store.list_occasions()[0].closed_for == ("2026",) and nxt() == 1
+    set_closed(store, store.list_occasions()[0], 2026, False)
+    assert nxt() == 0
+    assert next_occasion_index(store.list_occasions(), store.list_people(), date(2026, 12, 26)) == 1
+
+
+def test_birthdays_go_by_the_next_birthday_and_skip_ticked_people() -> None:
+    from gift_manager.domain.board import next_occasion_index, set_done
+
+    val = Occasion("v", "Valentine's Day", "fixed", month=2, day=14)
+    mom = Person("mom", "Mom", date(1960, 12, 30), ("b", "v"))
+    joe = Person("joe", "Joe", date(1990, 3, 1), ("b",))
+    store = MemoryGiftStore(occasions=[BDAY, val], people=[mom, joe])
+    today = date(2026, 12, 17)
+
+    def nxt() -> int:
+        return next_occasion_index(store.list_occasions(), store.list_people(), today)
+
+    assert nxt() == 0  # Mom on Dec 30 comes before Valentine's
+    set_done(store, mom, BDAY, 2026, True)
+    assert nxt() == 1  # Mom done: Valentine's (Feb 14) beats Joe (Mar 1)
+    assert next_occasion_index([BDAY, val], [mom, joe], date(2027, 2, 20)) == 0
 
 
 def test_card_only_list_excludes_gift_recipients_and_sorts_birthdays_by_date() -> None:
