@@ -159,3 +159,10 @@ def test_memory_store_upsert_person() -> None:
     store.upsert_person(Person("sam", "Samuel"))
     added = store.upsert_person(Person("", "Kim"))
     assert [p.name for p in store.list_people()] == ["Samuel", "Kim"] and added.person_id
+
+
+def test_cards_only_occasion_shows_no_gift_stats() -> None:
+    from gift_manager.ui.view import Stats, stats_html
+
+    out = stats_html(Stats(0, 0, 0, 0, 0, cards_sent=0, cards_total=2))
+    assert "gift" not in out and "0 / 2" in out
