@@ -31,6 +31,7 @@ Use after a UI change. Compare **approved** file in `docs/images/` (see [ARCHITE
 
 ## Global
 
+- [x] "＋ Add idea" floats bottom right on every page; opens a form with For, Gift idea, More details
 - [x] Palette (cornflower A2) and density match approved mockup (see intentional diffs below)
 - [x] Desktop wide layout and 375px phone layout usable on sample data (`just demo`)
 

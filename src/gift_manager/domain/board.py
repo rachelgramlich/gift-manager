@@ -54,6 +54,11 @@ def card_only_for_occasion(people: list[Person], occasion: Occasion) -> list[Per
     return _sort_for_occasion(rows, occasion)
 
 
+def idea_recipients(people: list[Person]) -> list[Person]:
+    """Anyone an idea can be for: board order, then inactive people (e.g. group members)."""
+    return sorted(people, key=lambda p: (not p.active, *_manual_order(p)))
+
+
 def shows_ask_from(recipient: Person, people: list[Person]) -> bool:
     """ "Ask from" is for your own wish list: only on you and on groups you're in."""
     if recipient.is_self:

@@ -12,6 +12,8 @@
 - Per card: countdown badge, open ideas + ideas bought for this occasion/year, **Purchased**
   checkbox, link, "ask …" hint, notes, archive button, add idea (with optional link and
   who to ask).
+- **＋ Add idea** button floating on every page: add an idea for anyone in People (including
+  card-only and inactive people), with no occasion needed. Shows the ideas they already have.
 - **Gift history** from Archived gifts with a recipient filter, newest archived first, and Unarchive to move a gift back to Ideas. The pencil edits a row (gift, for, from, occasion, year, given on, link, notes, given/idea) or deletes it (Notion trash); **Add a past gift** records an old or received gift.
 - **People** page: add and edit People rows.
 - **Occasions** page: add and edit Occasions (name, fixed date or each person's birthday, notes, Active).

@@ -26,6 +26,7 @@ from gift_manager.domain.board import (
     card_only_for_occasion,
     done_label,
     gets_card,
+    idea_recipients,
     is_card_sent,
     is_closed,
     is_done,
@@ -60,6 +61,7 @@ from gift_manager.ui.view import (
     card_meta,
     card_row_html,
     countdown_text,
+    existing_ideas_line,
     header_countdown,
     idea_peek,
     idea_subline,
@@ -348,7 +350,7 @@ def _add_idea_form(store: GiftStore, recipient: Person, ctx: dict) -> None:
             )
             submitted = st.form_submit_button("Add", type="primary", width="content")
         with st.expander("＋ More details"):
-            link, ask, occ, notes, price_in = _detail_fields(
+            fields = _detail_fields(
                 f"add-{recipient.person_id}",
                 idea=None,
                 occasions=ctx["occasions"],
@@ -356,19 +358,91 @@ def _add_idea_form(store: GiftStore, recipient: Person, ctx: dict) -> None:
                 show_ask=shows_ask_from(recipient, ctx["people"]),
             )
         if submitted and title.strip():
-            store.upsert_idea(
-                Idea(
-                    idea_id="",
-                    title=title.strip(),
-                    recipient_id=recipient.person_id,
-                    link=link,
-                    price=_price_for(link, None, price_in),
-                    ask_from_person_ids=tuple(ask),
-                    occasion_id=occ,
-                    notes=notes,
-                )
-            )
+            _save_new_idea(store, recipient, title, fields)
             st.rerun()
+
+
+def _save_new_idea(store: GiftStore, recipient: Person, title: str, fields: tuple) -> None:
+    link, ask, occ, notes, price_in = fields
+    store.upsert_idea(
+        Idea(
+            idea_id="",
+            title=title.strip(),
+            recipient_id=recipient.person_id,
+            link=link,
+            price=_price_for(link, None, price_in),
+            ask_from_person_ids=tuple(ask),
+            occasion_id=occ,
+            notes=notes,
+        )
+    )
+
+
+@st.dialog("Add a gift idea")
+def _quick_add_dialog(store: GiftStore) -> None:
+    """Add an idea for anyone in People, whether or not they're on the open board."""
+    try:
+        people = idea_recipients(store.list_people(active_only=False))
+        occasions = store.list_occasions()
+        ideas = store.list_ideas()
+    except Exception as exc:  # noqa: BLE001
+        st.error(f"Couldn't load from Notion: {exc}")
+        return
+    by_id = {p.person_id: p for p in people}
+    # Outside the form, so picking someone shows what's already on their list.
+    pid = st.selectbox(
+        "For",
+        list(by_id),
+        index=None,
+        format_func=lambda i: by_id[i].name,
+        placeholder="Who is it for?",
+        key="quick-for",
+    )
+    recipient = by_id.get(pid or "")
+    if recipient:
+        st.caption(existing_ideas_line([i for i in ideas if i.recipient_id == pid]))
+        if not (recipient.active and recipient.occasion_ids):
+            st.caption(
+                f"{recipient.name} isn't on a gift board, so ideas show only here and in Notion. "
+                "Add a gift occasion on the People page to see them on a board."
+            )
+    with st.form("quick-add-form", border=False):
+        title = st.text_input("Gift idea", key="quick-title", placeholder="What's the idea?")
+        with st.expander("＋ More details"):
+            fields = _detail_fields(
+                "quick",
+                idea=None,
+                occasions=occasions,
+                askable=[
+                    p for p in people if p.active and p.askable_for_wish_list and p != recipient
+                ],
+                show_ask=recipient is not None and shows_ask_from(recipient, people),
+            )
+        submitted = st.form_submit_button("Add idea", type="primary", width="stretch")
+    if not submitted:
+        return
+    if recipient is None:
+        st.error("Pick who it's for.")
+        return
+    if not title.strip():
+        st.error("Type the gift idea.")
+        return
+    try:
+        _save_new_idea(store, recipient, title, fields)
+    except Exception as exc:  # noqa: BLE001
+        st.error(f"Couldn't save to Notion: {exc}")
+        return
+    # A toast sent from inside a dialog vanishes with it; show it on the next page run.
+    st.session_state["quick_added"] = f"Added “{title.strip()}” for {recipient.name}."
+    st.rerun()
+
+
+def _quick_add_button() -> None:
+    """Floating button on every page."""
+    if note := st.session_state.pop("quick_added", None):
+        st.toast(note)
+    if st.button("＋ Add idea", key="quickadd", type="primary", width="content"):
+        _quick_add_dialog(_store())
 
 
 def _is_open(person_id: str) -> bool:
@@ -848,6 +922,10 @@ def main() -> None:
         for page in pages:
             st.page_link(page)
         st.divider()
+    settings = get_settings()
+    # Before the page, which may st.stop() early.
+    if settings.demo_mode or settings.notion_configured:
+        _quick_add_button()
     nav.run()
 
 
