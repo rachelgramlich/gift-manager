@@ -267,8 +267,21 @@ def board_ideas(ideas: list[Idea], *, occasion_id: str, year: int) -> dict[str, 
         if idea.year is not None and idea.year != year:
             continue
         grouped[idea.recipient_id].append(idea)
+    return _sort_grouped(grouped)
+
+
+def ideas_by_person(ideas: list[Idea]) -> dict[str, list[Idea]]:
+    """Every idea per recipient, whatever occasion or year it's for (the Ideas page)."""
+    grouped: dict[str, list[Idea]] = defaultdict(list)
+    for idea in ideas:
+        if idea.recipient_id:
+            grouped[idea.recipient_id].append(idea)
+    return _sort_grouped(grouped)
+
+
+def _sort_grouped(grouped: dict[str, list[Idea]]) -> dict[str, list[Idea]]:
+    """Open first, then bought; newest added first within each (no timestamp: by title)."""
     for rows in grouped.values():
-        # Open first, then bought; newest added first within each (no timestamp: by title).
         rows.sort(key=lambda i: i.title.lower())
         rows.sort(key=lambda i: i.added_at, reverse=True)
         rows.sort(key=lambda i: i.purchased)

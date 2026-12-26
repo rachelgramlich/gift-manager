@@ -85,3 +85,49 @@ def test_existing_ideas_line() -> None:
     rows = [Idea("1", "Old", "p", added_at="2025"), Idea("2", "New", "p", added_at="2026")]
     assert existing_ideas_line(rows) == "Already on the list: New · Old"
     assert existing_ideas_line(rows, limit=1) == "Already on the list: New · +1 more"
+
+
+def _ideas_page_app() -> None:
+    import streamlit as st
+
+    from gift_manager.ui import app
+
+    app._store = lambda: st.session_state.store
+    app.ideas_page()
+
+
+@pytest.fixture
+def ideas_at(demo_mode: None) -> AppTest:
+    at = AppTest.from_function(_ideas_page_app)
+    store = demo_store(date(2026, 12, 1))
+    # Tom is inactive and on no board; Sam has an idea saved for another occasion.
+    store.upsert_idea(Idea("tom1", "Fly rod", "p-mill-tom"))
+    store.upsert_idea(Idea("val1", "Chocolates", "p-sam", occasion_id="occ-val"))
+    at.session_state.store = store
+    return at.run()
+
+
+def test_ideas_page_shows_everyone(ideas_at: AppTest) -> None:
+    at = ideas_at
+    assert not at.exception
+    keys = {b.key for b in at.button}
+    assert {"toggle-p-patel", "toggle-p-mill-tom", "toggle-p-sam"} <= keys
+    assert "toggle-p-mill-ann" not in keys  # inactive with no ideas
+    next(b for b in at.button if b.label == "Expand all").click().run()
+    assert not at.exception
+    text = " ".join(m.value for m in at.markdown)
+    assert "Fly rod" in text and "Chocolates" in text
+    assert "Christmas 2026 · Bought" in text  # Sam's bought pan says what it was for
+    assert not [c for c in at.checkbox if c.label == "Purchased"]
+
+
+def test_ideas_page_edit_keeps_inactive_recipient(ideas_at: AppTest) -> None:
+    at = ideas_at
+    at.selectbox(key="ideas-person").set_value("p-mill-tom").run()
+    at.button(key="toggle-p-mill-tom").click().run()
+    at.button(key="editbtn-tom1").click().run()
+    at.text_input(key="edit-tom1-title").input("Fly rod, 5 wt")
+    next(b for b in at.button if b.label == "Save").click().run()
+    assert not at.exception
+    idea = at.session_state.store.ideas["tom1"]
+    assert (idea.title, idea.recipient_id) == ("Fly rod, 5 wt", "p-mill-tom")

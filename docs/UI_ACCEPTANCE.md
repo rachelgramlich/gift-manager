@@ -29,6 +29,11 @@ Use after a UI change. Compare **approved** file in `docs/images/` (see [ARCHITE
 - [ ] Link buttons: Notion hub, integrations, GitHub
 - [ ] Status checklist (Notion key, demo mode, sign-in, feedback) + live connection check
 
+## Ideas page
+
+- [x] One card per active person (plus inactive people with ideas), person filter, Expand/Collapse all
+- [x] Open card: every idea with ✎ edit, and the add box; no Purchased box
+
 ## Global
 
 - [x] "＋ Add idea" floats bottom right on every page; opens a form with For, Gift idea, More details

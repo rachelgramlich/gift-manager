@@ -27,6 +27,7 @@ from gift_manager.domain.board import (
     done_label,
     gets_card,
     idea_recipients,
+    ideas_by_person,
     is_card_sent,
     is_closed,
     is_done,
@@ -55,6 +56,7 @@ from gift_manager.ui.occasions import occasions_page as render_occasions
 from gift_manager.ui.people import people_page as render_people
 from gift_manager.ui.view import (
     CSS,
+    Tag,
     archived_row_html,
     board_stats,
     card_header_html,
@@ -65,6 +67,7 @@ from gift_manager.ui.view import (
     header_countdown,
     idea_peek,
     idea_subline,
+    person_subline,
     plural,
     stats_html,
     status_tag,
@@ -295,8 +298,9 @@ def _edit_panel(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
 
 
 def _idea_row(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
-    occasion: Occasion = ctx["occasion"]
-    year: int = ctx["year"]
+    """One idea. With no occasion in ctx (Ideas page) there's no Purchased box: buying stamps
+    the open board's occasion and year."""
+    occasion: Occasion | None = ctx["occasion"]
     # Horizontal container (not st.columns) so the row stays one line on phones.
     with st.container(
         horizontal=True,
@@ -305,18 +309,22 @@ def _idea_row(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
         gap="small",
         key=f"idearow-{idea.idea_id}",
     ):
-        bought = st.checkbox(
-            "Purchased",
-            value=idea.purchased,
-            key=f"buy-{idea.idea_id}",
-            label_visibility="collapsed",
-            width="content",
-        )
+        bought = idea.purchased
+        if occasion is not None:
+            bought = st.checkbox(
+                "Purchased",
+                value=idea.purchased,
+                key=f"buy-{idea.idea_id}",
+                label_visibility="collapsed",
+                width="content",
+            )
         title = f":gray[~~{idea.title}~~]" if idea.purchased else f"**{idea.title}**"
         sub = idea_subline(idea, ctx["people_by_id"])
-        if idea.occasion_id and not idea.purchased:
-            occ_name = ctx["occ_names"].get(idea.occasion_id)
-            if occ_name:
+        occ_name = ctx["occ_names"].get(idea.occasion_id or "")
+        if occ_name:
+            if idea.purchased and occasion is None:
+                sub = " · ".join(x for x in (f"{occ_name} {idea.year or ''}".strip(), sub) if x)
+            elif not idea.purchased:
                 sub = " · ".join(x for x in (sub, f"{occ_name} only") if x)
         st.markdown(title + (f"  \n:gray[{sub}]" if sub else ""), width="stretch")
         editing = st.session_state.get("editing") == idea.idea_id
@@ -329,9 +337,11 @@ def _idea_row(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
         ):
             st.session_state["editing"] = None if editing else idea.idea_id
             st.rerun()
-    if bought != idea.purchased:
+    if occasion is not None and bought != idea.purchased:
         store.upsert_idea(
-            set_purchased(idea, purchased=bought, occasion_id=occasion.occasion_id, year=year)
+            set_purchased(
+                idea, purchased=bought, occasion_id=occasion.occasion_id, year=ctx["year"]
+            )
         )
         st.rerun()
     if editing:
@@ -403,8 +413,8 @@ def _quick_add_dialog(store: GiftStore) -> None:
         st.caption(existing_ideas_line([i for i in ideas if i.recipient_id == pid]))
         if not (recipient.active and recipient.occasion_ids):
             st.caption(
-                f"{recipient.name} isn't on a gift board, so ideas show only here and in Notion. "
-                "Add a gift occasion on the People page to see them on a board."
+                f"{recipient.name} isn't on a gift board, so their ideas show on the Ideas page. "
+                "Add a gift occasion on the People page to see them on a board too."
             )
     with st.form("quick-add-form", border=False):
         title = st.text_input("Gift idea", key="quick-title", placeholder="What's the idea?")
@@ -860,6 +870,91 @@ def board_page() -> None:
     )
 
 
+def _ideas_card(person: Person, ideas: list[Idea], ctx: dict) -> None:
+    pid = person.person_id
+    n_bought = sum(i.purchased for i in ideas)
+    n_open = len(ideas) - n_bought
+    tag = Tag(plural(n_open, "idea"), "blue") if n_open else Tag("No ideas", "gray")
+    with st.container(border=True, key=f"card-{pid}"):
+        st.markdown(card_header_html(person, tag), unsafe_allow_html=True)
+        sub = person_subline(person, ctx["occ_by_id"], ctx["people_by_id"])
+        st.markdown(f'<div class="gm-meta">{html.escape(sub)}</div>', unsafe_allow_html=True)
+        # Own key, so opening someone here doesn't open them on the board.
+        open_key = f"ideas:{pid}"
+        is_open = _is_open(open_key)
+        if not is_open and ideas:
+            st.markdown(
+                f'<div class="gm-peek">{html.escape(idea_peek(ideas))}</div>',
+                unsafe_allow_html=True,
+            )
+        if st.button(toggle_label(n_open, n_bought, is_open), key=f"toggle-{pid}", width="stretch"):
+            _set_open(open_key, not is_open)
+            st.rerun()
+        if is_open:
+            for idea in ideas:
+                _idea_row(idea, store=ctx["store"], ctx=ctx)
+            _add_idea_form(ctx["store"], person, ctx)
+
+
+def ideas_page() -> None:
+    """Everyone's ideas in one place, whatever the season."""
+    settings = get_settings()
+    st.title("💡 Ideas")
+    if not settings.demo_mode and not settings.notion_configured:
+        st.warning("Notion isn't connected yet. See the Setup page.")
+        st.stop()
+    store = _store()
+    try:
+        everyone = idea_recipients(store.list_people(active_only=False))
+        all_occasions = store.list_occasions(active_only=False)
+        ideas = store.list_ideas()
+    except Exception as exc:  # noqa: BLE001
+        st.error(f"Couldn't load from Notion: {exc}")
+        st.stop()
+    grouped = ideas_by_person(ideas)
+    # Keep an inactive occasion pickable if an idea has it, so editing doesn't drop it.
+    used = {i.occasion_id for i in ideas}
+    occasions = [o for o in all_occasions if o.active or o.occasion_id in used]
+    # Inactive people only take up space here if they have ideas.
+    shown = [p for p in everyone if p.active or p.person_id in grouped]
+    names = {p.person_id: p.name for p in shown}
+    st.caption("Everyone's gift ideas, any time of year. To mark one bought, use the Season board.")
+    pick = st.selectbox(
+        "Person",
+        [None, *names],
+        format_func=lambda pid: names[pid] if pid else "Everyone",
+        key="ideas-person",
+    )
+    if pick:
+        shown = [p for p in shown if p.person_id == pick]
+    with st.container(horizontal=True, key="ideastools"):
+        if st.button("Expand all", width="content"):
+            for p in shown:
+                _set_open(f"ideas:{p.person_id}", True)
+            st.rerun()
+        if st.button("Collapse all", width="content"):
+            for p in shown:
+                _set_open(f"ideas:{p.person_id}", False)
+            st.session_state.pop("editing", None)
+            st.rerun()
+    ctx = {
+        "store": store,
+        "occasion": None,
+        "people": everyone,
+        "occasions": occasions,
+        "people_by_id": {p.person_id: p for p in everyone},
+        "askable": [p for p in everyone if p.active and p.askable_for_wish_list],
+        "show_ask": {p.person_id: shows_ask_from(p, everyone) for p in everyone},
+        "occ_names": {o.occasion_id: o.name for o in all_occasions},
+        "occ_by_id": {o.occasion_id: o for o in all_occasions},
+    }
+    for start in range(0, len(shown), 2):
+        cols = st.columns(2, gap="medium")
+        for col, person in zip(cols, shown[start : start + 2], strict=False):
+            with col:
+                _ideas_card(person, grouped.get(person.person_id, []), ctx)
+
+
 def ask_list_route() -> None:
     settings = get_settings()
     if not settings.demo_mode and not settings.notion_configured:
@@ -905,6 +1000,7 @@ def main() -> None:
     require_login(get_settings())
     pages = [
         st.Page(board_page, title="Season board", icon=":material/redeem:", default=True),
+        st.Page(ideas_page, title="Ideas", icon=":material/lightbulb:", url_path="ideas"),
         st.Page(people_page, title="People", icon=":material/group:", url_path="people"),
         st.Page(occasions_page, title="Occasions", icon=":material/event:", url_path="occasions"),
         st.Page(ask_list_route, title="Ask list", icon=":material/send:", url_path="ask-list"),
