@@ -22,10 +22,13 @@ from gift_manager.domain.board import (
     Upcoming,
     all_finished,
     archive_idea,
+    archived_by_occasion,
     board_ideas,
     card_only_for_occasion,
     done_label,
     gets_card,
+    idea_recipients,
+    ideas_by_person,
     is_card_sent,
     is_closed,
     is_done,
@@ -43,7 +46,7 @@ from gift_manager.domain.board import (
 )
 from gift_manager.domain.season import occasion_end_date
 from gift_manager.feedback import feedback_enabled, submit_feedback
-from gift_manager.models import Idea, Occasion, Person
+from gift_manager.models import ArchivedGift, Idea, Occasion, Person
 from gift_manager.pricing import resolve_price
 from gift_manager.store.base import GiftStore
 from gift_manager.store.factory import get_store
@@ -54,15 +57,19 @@ from gift_manager.ui.occasions import occasions_page as render_occasions
 from gift_manager.ui.people import people_page as render_people
 from gift_manager.ui.view import (
     CSS,
+    Tag,
     archived_row_html,
+    archived_toggle_label,
     board_stats,
     card_header_html,
     card_meta,
     card_row_html,
     countdown_text,
+    existing_ideas_line,
     header_countdown,
     idea_peek,
     idea_subline,
+    person_subline,
     plural,
     stats_html,
     status_tag,
@@ -293,8 +300,9 @@ def _edit_panel(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
 
 
 def _idea_row(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
-    occasion: Occasion = ctx["occasion"]
-    year: int = ctx["year"]
+    """One idea. With no occasion in ctx (Ideas page) there's no Purchased box: buying stamps
+    the open board's occasion and year."""
+    occasion: Occasion | None = ctx["occasion"]
     # Horizontal container (not st.columns) so the row stays one line on phones.
     with st.container(
         horizontal=True,
@@ -303,18 +311,22 @@ def _idea_row(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
         gap="small",
         key=f"idearow-{idea.idea_id}",
     ):
-        bought = st.checkbox(
-            "Purchased",
-            value=idea.purchased,
-            key=f"buy-{idea.idea_id}",
-            label_visibility="collapsed",
-            width="content",
-        )
+        bought = idea.purchased
+        if occasion is not None:
+            bought = st.checkbox(
+                "Purchased",
+                value=idea.purchased,
+                key=f"buy-{idea.idea_id}",
+                label_visibility="collapsed",
+                width="content",
+            )
         title = f":gray[~~{idea.title}~~]" if idea.purchased else f"**{idea.title}**"
         sub = idea_subline(idea, ctx["people_by_id"])
-        if idea.occasion_id and not idea.purchased:
-            occ_name = ctx["occ_names"].get(idea.occasion_id)
-            if occ_name:
+        occ_name = ctx["occ_names"].get(idea.occasion_id or "")
+        if occ_name:
+            if idea.purchased and occasion is None:
+                sub = " · ".join(x for x in (f"{occ_name} {idea.year or ''}".strip(), sub) if x)
+            elif not idea.purchased:
                 sub = " · ".join(x for x in (sub, f"{occ_name} only") if x)
         st.markdown(title + (f"  \n:gray[{sub}]" if sub else ""), width="stretch")
         editing = st.session_state.get("editing") == idea.idea_id
@@ -327,9 +339,11 @@ def _idea_row(idea: Idea, *, store: GiftStore, ctx: dict) -> None:
         ):
             st.session_state["editing"] = None if editing else idea.idea_id
             st.rerun()
-    if bought != idea.purchased:
+    if occasion is not None and bought != idea.purchased:
         store.upsert_idea(
-            set_purchased(idea, purchased=bought, occasion_id=occasion.occasion_id, year=year)
+            set_purchased(
+                idea, purchased=bought, occasion_id=occasion.occasion_id, year=ctx["year"]
+            )
         )
         st.rerun()
     if editing:
@@ -348,7 +362,7 @@ def _add_idea_form(store: GiftStore, recipient: Person, ctx: dict) -> None:
             )
             submitted = st.form_submit_button("Add", type="primary", width="content")
         with st.expander("＋ More details"):
-            link, ask, occ, notes, price_in = _detail_fields(
+            fields = _detail_fields(
                 f"add-{recipient.person_id}",
                 idea=None,
                 occasions=ctx["occasions"],
@@ -356,19 +370,91 @@ def _add_idea_form(store: GiftStore, recipient: Person, ctx: dict) -> None:
                 show_ask=shows_ask_from(recipient, ctx["people"]),
             )
         if submitted and title.strip():
-            store.upsert_idea(
-                Idea(
-                    idea_id="",
-                    title=title.strip(),
-                    recipient_id=recipient.person_id,
-                    link=link,
-                    price=_price_for(link, None, price_in),
-                    ask_from_person_ids=tuple(ask),
-                    occasion_id=occ,
-                    notes=notes,
-                )
-            )
+            _save_new_idea(store, recipient, title, fields)
             st.rerun()
+
+
+def _save_new_idea(store: GiftStore, recipient: Person, title: str, fields: tuple) -> None:
+    link, ask, occ, notes, price_in = fields
+    store.upsert_idea(
+        Idea(
+            idea_id="",
+            title=title.strip(),
+            recipient_id=recipient.person_id,
+            link=link,
+            price=_price_for(link, None, price_in),
+            ask_from_person_ids=tuple(ask),
+            occasion_id=occ,
+            notes=notes,
+        )
+    )
+
+
+@st.dialog("Add a gift idea")
+def _quick_add_dialog(store: GiftStore) -> None:
+    """Add an idea for anyone in People, whether or not they're on the open board."""
+    try:
+        people = idea_recipients(store.list_people(active_only=False))
+        occasions = store.list_occasions()
+        ideas = store.list_ideas()
+    except Exception as exc:  # noqa: BLE001
+        st.error(f"Couldn't load from Notion: {exc}")
+        return
+    by_id = {p.person_id: p for p in people}
+    # Outside the form, so picking someone shows what's already on their list.
+    pid = st.selectbox(
+        "For",
+        list(by_id),
+        index=None,
+        format_func=lambda i: by_id[i].name,
+        placeholder="Who is it for?",
+        key="quick-for",
+    )
+    recipient = by_id.get(pid or "")
+    if recipient:
+        st.caption(existing_ideas_line([i for i in ideas if i.recipient_id == pid]))
+        if not (recipient.active and recipient.occasion_ids):
+            st.caption(
+                f"{recipient.name} isn't on a gift board, so their ideas show on the Ideas page. "
+                "Add a gift occasion on the People page to see them on a board too."
+            )
+    with st.form("quick-add-form", border=False):
+        title = st.text_input("Gift idea", key="quick-title", placeholder="What's the idea?")
+        with st.expander("＋ More details"):
+            fields = _detail_fields(
+                "quick",
+                idea=None,
+                occasions=occasions,
+                askable=[
+                    p for p in people if p.active and p.askable_for_wish_list and p != recipient
+                ],
+                show_ask=recipient is not None and shows_ask_from(recipient, people),
+            )
+        submitted = st.form_submit_button("Add idea", type="primary", width="stretch")
+    if not submitted:
+        return
+    if recipient is None:
+        st.error("Pick who it's for.")
+        return
+    if not title.strip():
+        st.error("Type the gift idea.")
+        return
+    try:
+        _save_new_idea(store, recipient, title, fields)
+    except Exception as exc:  # noqa: BLE001
+        st.error(f"Couldn't save to Notion: {exc}")
+        return
+    # A toast sent from inside a dialog vanishes with it; show it on the next page run.
+    st.session_state["quick_added"] = f"Added “{title.strip()}” for {recipient.name}."
+    st.rerun()
+
+
+def _quick_add_button() -> None:
+    """Floating button on every page."""
+    if note := st.session_state.pop("quick_added", None):
+        st.toast(note)
+    if st.button("＋ Add idea", key="quickadd", type="primary", width="content"):
+        _quick_add_dialog(_store())
 
 
 def _is_open(person_id: str) -> bool:
@@ -519,66 +605,48 @@ def _done_section(done: list[Person], grouped: dict[str, list[Idea]], ctx: dict)
                     _idea_row(idea, store=ctx["store"], ctx=ctx)
 
 
-HISTORY_PAGE = 20
-
-
-def _history(
-    store: GiftStore, people: list[Person], occasions: list[Occasion], today: date
+def _archived_row(
+    gift: ArchivedGift,
+    *,
+    store: GiftStore,
+    people: list[Person],
+    occasions: list[Occasion],
+    today: date,
+    grouped: bool = False,
 ) -> None:
-    st.subheader("Gift history")
+    """One Archived gifts row with edit and Unarchive (Ideas page)."""
     people_by_id = {p.person_id: p for p in people}
     occ_by_id = {o.occasion_id: o for o in occasions}
-    pick = st.selectbox(
-        "Recipient", [None, *people], format_func=lambda p: p.name if p else "Everyone"
-    )
-    gift_history_editor(store, None, people=people, occasions=occasions)
-    rows = sort_archived(store.list_archived_gifts(recipient_id=pick.person_id if pick else None))
-    if not rows:
-        st.caption("Nothing archived yet. Purchased gifts land here after the occasion passes.")
-        return
-    st.caption(
-        "Most recently archived first. Unarchive puts a gift back on the board; "
-        "the pencil edits or deletes a gift."
-    )
-    shown = st.session_state.get("history_shown", HISTORY_PAGE)
-    with st.container(border=True, key="histlist"):
-        for gift in rows[:shown]:
-            with st.container(
-                horizontal=True,
-                wrap=False,
-                vertical_alignment="center",
-                key=f"histrow-{gift.gift_id}",
-            ):
-                st.markdown(
-                    archived_row_html(gift, people_by_id, occ_by_id),
-                    unsafe_allow_html=True,
-                    width="stretch",
-                )
-                editing = st.session_state.get("editing_gift") == gift.gift_id
-                if st.button(
-                    ":material/edit:",
-                    key=f"histedit-{gift.gift_id}",
-                    help="Edit or delete this gift",
-                    type="tertiary",
-                    width="content",
-                ):
-                    st.session_state["editing_gift"] = None if editing else gift.gift_id
-                    st.rerun()
-                if st.button(
-                    "Unarchive", key=f"unarchive-{gift.gift_id}", type="tertiary", width="content"
-                ):
-                    idea = unarchive_gift(
-                        store, gift, people=people, occasions=occasions, today=today
-                    )
-                    note = "" if idea.purchased == gift.purchased else " as an open idea"
-                    st.toast(f"Moved “{idea.title}” back to ideas{note}.")
-                    st.rerun()
-            if st.session_state.get("editing_gift") == gift.gift_id:
-                gift_history_editor(store, gift, people=people, occasions=occasions)
-    if len(rows) > shown:
-        if st.button(f"Show more ({len(rows) - shown} left)", key="history-more"):
-            st.session_state["history_shown"] = shown + HISTORY_PAGE
+    with st.container(
+        horizontal=True,
+        wrap=False,
+        vertical_alignment="center",
+        key=f"histrow-{gift.gift_id}",
+    ):
+        st.markdown(
+            archived_row_html(gift, people_by_id, occ_by_id, grouped=grouped),
+            unsafe_allow_html=True,
+            width="stretch",
+        )
+        editing = st.session_state.get("editing_gift") == gift.gift_id
+        if st.button(
+            ":material/edit:",
+            key=f"histedit-{gift.gift_id}",
+            help="Edit or delete this gift",
+            type="tertiary",
+            width="content",
+        ):
+            st.session_state["editing_gift"] = None if editing else gift.gift_id
             st.rerun()
+        if st.button(
+            "Unarchive", key=f"unarchive-{gift.gift_id}", type="tertiary", width="content"
+        ):
+            idea = unarchive_gift(store, gift, people=people, occasions=occasions, today=today)
+            note = "" if idea.purchased == gift.purchased else " as an open idea"
+            st.toast(f"Moved “{idea.title}” back to ideas{note}.")
+            st.rerun()
+    if st.session_state.get("editing_gift") == gift.gift_id:
+        gift_history_editor(store, gift, people=people, occasions=occasions)
 
 
 def _pick_tile(key: str) -> None:
@@ -778,12 +846,144 @@ def board_page() -> None:
         for tile in later:
             st.markdown(upcoming_row_html(tile, today), unsafe_allow_html=True)
 
-    _history(
-        store,
-        store.list_people(active_only=False),
-        store.list_occasions(active_only=False),
-        today,
+
+def _archived_section(person: Person, archived: list[ArchivedGift], ctx: dict) -> None:
+    """Past gifts and archived ideas for one person, by occasion, most recent first."""
+    pid = person.person_id
+    open_key = f"archived:{pid}"
+    is_open = _is_open(open_key)
+    label = archived_toggle_label(len(archived), is_open)
+    if st.button(label, key=f"archtoggle-{pid}", type="tertiary", width="content"):
+        _set_open(open_key, not is_open)
+        st.rerun()
+    if not is_open:
+        return
+    with st.container(key=f"archived-{pid}"):
+        for group in archived_by_occasion(archived, person, ctx["all_occasions"]):
+            st.markdown(
+                f'<div class="gm-arch-h">{html.escape(group.label)}</div>', unsafe_allow_html=True
+            )
+            for gift in group.gifts:
+                _archived_row(
+                    gift,
+                    store=ctx["store"],
+                    people=ctx["people"],
+                    occasions=ctx["all_occasions"],
+                    today=ctx["today"],
+                    grouped=True,
+                )
+
+
+def _ideas_card(person: Person, ideas: list[Idea], archived: list[ArchivedGift], ctx: dict) -> None:
+    pid = person.person_id
+    n_bought = sum(i.purchased for i in ideas)
+    n_open = len(ideas) - n_bought
+    tag = Tag(plural(n_open, "idea"), "blue") if n_open else Tag("No ideas", "gray")
+    with st.container(border=True, key=f"card-{pid}"):
+        st.markdown(card_header_html(person, tag), unsafe_allow_html=True)
+        sub = person_subline(person, ctx["occ_by_id"], ctx["people_by_id"])
+        st.markdown(f'<div class="gm-meta">{html.escape(sub)}</div>', unsafe_allow_html=True)
+        # Own key, so opening someone here doesn't open them on the board.
+        open_key = f"ideas:{pid}"
+        is_open = _is_open(open_key)
+        if not is_open and ideas:
+            st.markdown(
+                f'<div class="gm-peek">{html.escape(idea_peek(ideas))}</div>',
+                unsafe_allow_html=True,
+            )
+        if st.button(toggle_label(n_open, n_bought, is_open), key=f"toggle-{pid}", width="stretch"):
+            _set_open(open_key, not is_open)
+            st.rerun()
+        if is_open:
+            for idea in ideas:
+                _idea_row(idea, store=ctx["store"], ctx=ctx)
+            _add_idea_form(ctx["store"], person, ctx)
+        if archived:
+            _archived_section(person, archived, ctx)
+
+
+def ideas_page() -> None:
+    """Everyone's ideas in one place, whatever the season."""
+    settings = get_settings()
+    st.title("💡 Ideas")
+    if not settings.demo_mode and not settings.notion_configured:
+        st.warning("Notion isn't connected yet. See the Setup page.")
+        st.stop()
+    store = _store()
+    try:
+        everyone = idea_recipients(store.list_people(active_only=False))
+        all_occasions = store.list_occasions(active_only=False)
+        ideas = store.list_ideas()
+        archived: dict[str, list[ArchivedGift]] = {}
+        for gift in store.list_archived_gifts():
+            archived.setdefault(gift.recipient_id, []).append(gift)
+    except Exception as exc:  # noqa: BLE001
+        st.error(f"Couldn't load from Notion: {exc}")
+        st.stop()
+    grouped = ideas_by_person(ideas)
+    # Keep an inactive occasion pickable if an idea has it, so editing doesn't drop it.
+    used = {i.occasion_id for i in ideas}
+    occasions = [o for o in all_occasions if o.active or o.occasion_id in used]
+    # Inactive people only take up space here if they have ideas, open or archived.
+    shown = [p for p in everyone if p.active or p.person_id in grouped or p.person_id in archived]
+    names = {p.person_id: p.name for p in shown}
+    st.caption("Everyone's gift ideas, any time of year. To mark one bought, use the Season board.")
+    pick = st.selectbox(
+        "Person",
+        [None, *names],
+        format_func=lambda pid: names[pid] if pid else "Everyone",
+        key="ideas-person",
     )
+    if pick:
+        shown = [p for p in shown if p.person_id == pick]
+    with st.container(horizontal=True, key="ideastools"):
+        if st.button("Expand all", width="content"):
+            for p in shown:
+                _set_open(f"ideas:{p.person_id}", True)
+            st.rerun()
+        if st.button("Collapse all", width="content"):
+            for p in shown:
+                _set_open(f"ideas:{p.person_id}", False)
+                _set_open(f"archived:{p.person_id}", False)
+            st.session_state.pop("editing", None)
+            st.session_state.pop("editing_gift", None)
+            st.rerun()
+    ctx = {
+        "store": store,
+        "occasion": None,
+        "today": _today(settings.timezone),
+        "all_occasions": all_occasions,
+        "people": everyone,
+        "occasions": occasions,
+        "people_by_id": {p.person_id: p for p in everyone},
+        "askable": [p for p in everyone if p.active and p.askable_for_wish_list],
+        "show_ask": {p.person_id: shows_ask_from(p, everyone) for p in everyone},
+        "occ_names": {o.occasion_id: o.name for o in all_occasions},
+        "occ_by_id": {o.occasion_id: o for o in all_occasions},
+    }
+    for start in range(0, len(shown), 2):
+        cols = st.columns(2, gap="medium")
+        for col, person in zip(cols, shown[start : start + 2], strict=False):
+            with col:
+                pid = person.person_id
+                _ideas_card(person, grouped.get(pid, []), archived.get(pid, []), ctx)
+    if pick:
+        return
+    # Rows whose person was cleared or deleted would otherwise be unreachable in the app.
+    known = {p.person_id for p in everyone}
+    orphans = [g for pid, rows in archived.items() if pid not in known for g in rows]
+    if orphans:
+        st.markdown('<div class="gm-done-h">Archived, no person</div>', unsafe_allow_html=True)
+        with st.container(border=True, key="histlist"):
+            for gift in sort_archived(orphans):
+                _archived_row(
+                    gift,
+                    store=store,
+                    people=everyone,
+                    occasions=all_occasions,
+                    today=ctx["today"],
+                )
+    gift_history_editor(store, None, people=everyone, occasions=all_occasions)
 
 
 def ask_list_route() -> None:
@@ -831,6 +1031,7 @@ def main() -> None:
     require_login(get_settings())
     pages = [
         st.Page(board_page, title="Season board", icon=":material/redeem:", default=True),
+        st.Page(ideas_page, title="Ideas", icon=":material/lightbulb:", url_path="ideas"),
         st.Page(people_page, title="People", icon=":material/group:", url_path="people"),
         st.Page(occasions_page, title="Occasions", icon=":material/event:", url_path="occasions"),
         st.Page(ask_list_route, title="Ask list", icon=":material/send:", url_path="ask-list"),
@@ -848,6 +1049,10 @@ def main() -> None:
         for page in pages:
             st.page_link(page)
         st.divider()
+    settings = get_settings()
+    # Before the page, which may st.stop() early.
+    if settings.demo_mode or settings.notion_configured:
+        _quick_add_button()
     nav.run()
 
 

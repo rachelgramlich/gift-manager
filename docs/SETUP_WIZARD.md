@@ -58,4 +58,4 @@ The **Setup** page in the app shows what's connected.
 | "Couldn't load from Notion" | Connect the integration to the hub page |
 | Person missing from a board | Tick that occasion in their **Occasions** and make sure **Active** is on |
 | Birthday card says "No date" | Set **Birthday** on People (groups never have one) |
-| Bought gift vanished from the board | Its occasion passed; it's in Gift history / **[GLM] Archived gifts** |
+| Bought gift vanished from the board | Its occasion passed; it's under that person's archived gifts on the Ideas page / **[GLM] Archived gifts** |

@@ -12,7 +12,12 @@
 - Per card: countdown badge, open ideas + ideas bought for this occasion/year, **Purchased**
   checkbox, link, "ask …" hint, notes, archive button, add idea (with optional link and
   who to ask).
-- **Gift history** from Archived gifts with a recipient filter, newest archived first, and Unarchive to move a gift back to Ideas. The pencil edits a row (gift, for, from, occasion, year, given on, link, notes, given/idea) or deletes it (Notion trash); **Add a past gift** records an old or received gift.
+- **＋ Add idea** button floating on every page: add an idea for anyone in People (including
+  card-only and inactive people), with no occasion needed. Shows the ideas they already have.
+- **Ideas** page: every open and bought idea for everyone, any time of year, including people with
+  no gift occasion. Filter by person; add, edit, move or archive ideas. Buying stays on the board.
+  Each card also expands to archived gifts and ideas, grouped by occasion, most recent first.
+- **Gift history** lives on the Ideas page, not the board: each person's card has it, with Unarchive to move a gift back to Ideas. The pencil edits a row (gift, for, from, occasion, year, given on, link, notes, given/idea) or deletes it (Notion trash); **Add a past gift** (bottom of the Ideas page) records an old or received gift.
 - **People** page: add and edit People rows.
 - **Occasions** page: add and edit Occasions (name, fixed date or each person's birthday, notes, Active).
 - **Ask list** page: pick Ask from people/groups (a group also matches its members), whose wish list (you or a group you're in) and the occasion; tick the ideas to include; copy a plain-text list (title, price, note, link; no indentation so it survives pasting, tracking params trimmed from links) or open it in your mail app. Read-only; bought ideas are left out. Approved mockup: `docs/images/ask-list-mockup-approved.png`.

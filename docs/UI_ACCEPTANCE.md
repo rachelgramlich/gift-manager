@@ -21,7 +21,7 @@ Use after a UI change. Compare **approved** file in `docs/images/` (see [ARCHITE
 - [x] "✉️ Card only" list (N of M sent) below gift cards: checkbox, name, group members, Sent/To send; date + date order on Birthday
 - [x] "✉️ Card sent" tick beside Done on gift cards whose Card occasions include this occasion; "cards sent" stat
 - [x] Year defaults to the next time the occasion comes around
-- [x] Gift history: recipient filter; gift name first in each row; most recently archived first; Unarchive button per row (no per-row scrollbars, fits a phone)
+- [x] No gift history on the board; it moved to the Ideas page (owner request, 2026-12-26)
 
 ## Setup
 
@@ -29,8 +29,15 @@ Use after a UI change. Compare **approved** file in `docs/images/` (see [ARCHITE
 - [ ] Link buttons: Notion hub, integrations, GitHub
 - [ ] Status checklist (Notion key, demo mode, sign-in, feedback) + live connection check
 
+## Ideas page
+
+- [x] One card per active person (plus inactive people with ideas), person filter, Expand/Collapse all
+- [x] Open card: every idea with ✎ edit, and the add box; no Purchased box
+- [x] "Show N archived" per person: grouped by occasion + year, most recent first, with ✎ and Unarchive
+
 ## Global
 
+- [x] "＋ Add idea" floats bottom right on every page; opens a form with For, Gift idea, More details
 - [x] Palette (cornflower A2) and density match approved mockup (see intentional diffs below)
 - [x] Desktop wide layout and 375px phone layout usable on sample data (`just demo`)
 

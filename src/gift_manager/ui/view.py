@@ -93,6 +93,8 @@ CSS = """
   [class*="st-key-histrow-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
   [class*="st-key-histrow-"] { border-bottom: 1px dashed #ccd9f3; padding-bottom: 6px; }
   [class*="st-key-histrow-"]:last-child { border-bottom: none; }
+  [class*="st-key-archived-"] { border-top: 1px solid #ccd9f3; padding-top: 10px; }
+  .gm-arch-h { margin: 6px 0 0; font-size: 13px; font-weight: 700; color: #3b4f80; }
   .gm-hist-name { font-weight: 600; color: #1e2f55; overflow-wrap: anywhere; }
   .gm-hist-sub { color: #5d6e93; font-size: 13px; overflow-wrap: anywhere; }
   [class*="st-key-personrow-"], [class*="st-key-occrow-"] {
@@ -130,6 +132,12 @@ CSS = """
   .gm-later span { flex: 1; min-width: 0; }
   .gm-later i { display: block; font-style: normal; color: #5d6e93; font-size: 12.5px; }
   .gm-later small { color: #5d6e93; white-space: nowrap; }
+  /* "Add idea" floats over every page, clear of Streamlit Cloud's own corner badge. */
+  .st-key-quickadd { position: fixed; right: 20px; bottom: 60px; z-index: 100;
+    width: auto !important; }
+  .st-key-quickadd button { border-radius: 999px; padding: 10px 20px;
+    box-shadow: 0 4px 14px rgba(30, 50, 100, .3); }
+  .st-key-quickadd button p { font-weight: 700; }
   @media (max-width: 640px) {
     .gm-stat { min-width: 0; flex: 1 1 40%; max-width: none; padding: 8px 12px; }
     .gm-stat b { font-size: 20px; }
@@ -361,6 +369,15 @@ def idea_peek(ideas: list[Idea], limit: int = 3) -> str:
     return " · ".join(open_titles[:limit]) + more
 
 
+def existing_ideas_line(ideas: list[Idea], limit: int = 5) -> str:
+    """Open ideas someone already has, newest first, so you don't add one twice."""
+    rows = sorted((i for i in ideas if not i.purchased), key=lambda i: i.added_at, reverse=True)
+    if not rows:
+        return "No open ideas yet."
+    more = f" · +{len(rows) - limit} more" if len(rows) > limit else ""
+    return "Already on the list: " + " · ".join(i.title for i in rows[:limit]) + more
+
+
 def toggle_label(n_open: int, n_bought: int, is_open: bool) -> str:
     """Matches the card's "N bought · M ideas" counts, e.g. "Show 12 ideas + 4 bought ▾"."""
     if n_open == 0 and n_bought == 0:
@@ -370,6 +387,10 @@ def toggle_label(n_open: int, n_bought: int, is_open: bool) -> str:
         parts.append(f"{n_bought} bought")
     verb, arrow = ("Hide", "▴") if is_open else ("Show", "▾")
     return f"{verb} {' + '.join(parts)} {arrow}"
+
+
+def archived_toggle_label(n: int, is_open: bool) -> str:
+    return f"Hide {n} archived ▴" if is_open else f"Show {n} archived ▾"
 
 
 def card_row_html(person: Person, *, sent: bool, when: str, members: str) -> str:
@@ -397,16 +418,23 @@ def _archived_on(stamp: str) -> str:
 
 
 def archived_row_html(
-    gift: ArchivedGift, people_by_id: dict[str, Person], occ_by_id: dict[str, Occasion]
+    gift: ArchivedGift,
+    people_by_id: dict[str, Person],
+    occ_by_id: dict[str, Occasion],
+    *,
+    grouped: bool = False,
 ) -> str:
-    """Gift name first, then who it was for, the occasion, when, and status on a second line."""
+    """Gift name first, then who it was for, the occasion, when, and status on a second line.
+
+    ``grouped``: already under a person and occasion heading, so leave those two out.
+    """
     who = people_by_id[gift.recipient_id].name if gift.recipient_id in people_by_id else ""
     occ = occ_by_id[gift.occasion_id].name if gift.occasion_id in occ_by_id else ""
     occ = f"{occ} {gift.year or ''}".strip() if occ else (str(gift.year) if gift.year else "")
     givers = ", ".join(people_by_id[p].name for p in gift.from_person_ids if p in people_by_id)
     parts = [
-        f"For {who}" if who else "",
-        occ,
+        f"For {who}" if who and not grouped else "",
+        "" if grouped else occ,
         f"Given {gift.given_on:%b %-d, %Y}" if gift.given_on else "",
         f"From {givers}" if givers else "",
         "" if gift.purchased else "Archived idea",

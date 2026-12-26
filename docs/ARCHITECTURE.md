@@ -170,10 +170,11 @@ See [FEATURES.md](./FEATURES.md). Implementation sign-off uses [UI_ACCEPTANCE.md
 
 **v1 screens:**
 
-1. **Season board** — sidebar season controls + per-recipient cards + gift history (approved mockup).
+1. **Season board** — sidebar season controls + per-recipient cards (approved mockup).
 2. **People** — add and edit People rows (name, birthday, Gift/Card occasions, sort order, flags, group members); saves to Notion. Functional page like Setup ([desktop](./images/people-page-desktop.png), [phone](./images/people-page-phone.png)).
 3. **Occasions** — add and edit Occasions rows (name, date source, month/day, notes, Active); same functional layout as People ([desktop](./images/occasions-page-desktop.png)).
-4. **Setup** — connection status and links (functional; no mockup planned unless you want one).
+4. **Ideas** — everyone's ideas regardless of occasion, plus archived gifts by occasion (v8 candidate: [phone](./images/ui-mockup-v8-ideas-page-phone-candidate.png), [desktop](./images/ui-mockup-v8-ideas-page-desktop-candidate.png)).
+5. **Setup** — connection status and links (functional; no mockup planned unless you want one).
 
 **Current implementation** is a functional v2 prototype; **visual parity** with approved mockups is tracked explicitly and is not considered complete until §6 Loop 2 passes.
 
@@ -190,3 +191,6 @@ See [FEATURES.md](./FEATURES.md). Implementation sign-off uses [UI_ACCEPTANCE.md
 | 2026-11-29 | v6 card-only list + Card sent tick approved and built (People: Gift occasions rename, Card occasions) |
 | 2026-11-29 | v5 collapsible cards approved ("I love this!") and built |
 | 2026-11-29 | Schema trimmed by owner (no size/price/priority etc.); People.Done for added; v3 board approved (Done, inline edit, More details; no drawer) || 2026-12-17 | v7 "coming up" strip approved (option C of 3, "C"): date tiles for every occasion in the next 60 days, one tile per birthday; sidebar picker becomes "Plan ahead" ([phone mockup](./images/ui-mockup-v7-upcoming-strip-phone-approved.png)) |
+| 2026-12-25 | v8 floating "＋ Add idea" button and form on every page, built as a candidate (**pending owner approval**): [phone](./images/ui-mockup-v8-add-idea-phone-candidate.png), [desktop](./images/ui-mockup-v8-add-idea-desktop-candidate.png) |
+| 2026-12-26 | v8 also adds an Ideas page (owner: "I want a view into everyone at any time too"), built as a candidate (**pending owner approval**) |
+| 2026-12-26 | Gift history removed from the season board (owner: "I hate the archived idea section on the main page"); it is now per person on the Ideas page |
