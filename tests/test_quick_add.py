@@ -6,8 +6,8 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from gift_manager.config import get_settings
-from gift_manager.domain.board import idea_recipients
-from gift_manager.models import Idea, Person
+from gift_manager.domain.board import archived_by_occasion, idea_recipients
+from gift_manager.models import ArchivedGift, Idea, Occasion, Person
 from gift_manager.store.memory import demo_store
 from gift_manager.ui.view import existing_ideas_line
 
@@ -131,3 +131,55 @@ def test_ideas_page_edit_keeps_inactive_recipient(ideas_at: AppTest) -> None:
     assert not at.exception
     idea = at.session_state.store.ideas["tom1"]
     assert (idea.title, idea.recipient_id) == ("Fly rod, 5 wt", "p-mill-tom")
+
+
+def test_archived_by_occasion_most_recent_first() -> None:
+    sam = Person("s", "Sam", date(1989, 7, 12))
+    occasions = [
+        Occasion("x", "Christmas", "fixed", month=12, day=25),
+        Occasion("b", "Birthday", "person_birthday"),
+    ]
+    rows = [
+        ArchivedGift("1", "Mug", "s", "b", 2025),
+        ArchivedGift("2", "Pan", "s", "x", 2024),
+        ArchivedGift("3", "Hat", "s", "x", 2025),
+        ArchivedGift("4", "Loose idea", "s"),
+        ArchivedGift("5", "Undated year", "s", None, 2025),
+        ArchivedGift("6", "Socks", "s", "x", None, date(2025, 12, 25)),
+        ArchivedGift("7", "Someone else's", "m", "x", 2025),
+    ]
+    groups = archived_by_occasion(rows, sam, occasions)
+    assert [g.label for g in groups] == [
+        "Christmas 2025",
+        "Birthday 2025",
+        "2025",
+        "Christmas 2024",
+        "No occasion",
+    ]
+    assert {g.gift_id for g in groups[0].gifts} == {"3", "6"}
+
+
+def test_ideas_page_archived_section(ideas_at: AppTest) -> None:
+    at = ideas_at
+    assert "Espresso grinder" not in " ".join(m.value for m in at.markdown)
+    at.button(key="archtoggle-p-sam").click().run()
+    assert not at.exception
+    text = " ".join(m.value for m in at.markdown)
+    assert text.index("Christmas 2025") < text.index("Espresso grinder")
+    assert text.index("Espresso grinder") < text.index("No occasion") < text.index("Bread maker")
+    at.button(key="unarchive-g4").click().run()
+    assert not at.exception
+    assert "Bread maker" in [i.title for i in at.session_state.store.list_ideas()]
+
+
+def test_history_moved_from_board_to_ideas_page(ideas_at: AppTest) -> None:
+    board = AppTest.from_file("../src/gift_manager/ui/app.py", default_timeout=30).run()
+    assert not board.exception
+    assert "Gift history" not in [h.value for h in board.subheader]
+    assert not [b for b in board.button if (b.key or "").startswith("unarchive-")]
+
+    at = ideas_at
+    at.session_state.store.append_archived_gifts([ArchivedGift("lost", "Vase", "")])
+    at.run()
+    assert at.button(key="unarchive-lost")
+    assert at.text_input(key="hadd-what")

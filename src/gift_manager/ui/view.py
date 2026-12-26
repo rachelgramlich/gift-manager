@@ -93,6 +93,8 @@ CSS = """
   [class*="st-key-histrow-"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
   [class*="st-key-histrow-"] { border-bottom: 1px dashed #ccd9f3; padding-bottom: 6px; }
   [class*="st-key-histrow-"]:last-child { border-bottom: none; }
+  [class*="st-key-archived-"] { border-top: 1px solid #ccd9f3; padding-top: 10px; }
+  .gm-arch-h { margin: 6px 0 0; font-size: 13px; font-weight: 700; color: #3b4f80; }
   .gm-hist-name { font-weight: 600; color: #1e2f55; overflow-wrap: anywhere; }
   .gm-hist-sub { color: #5d6e93; font-size: 13px; overflow-wrap: anywhere; }
   [class*="st-key-personrow-"], [class*="st-key-occrow-"] {
@@ -387,6 +389,10 @@ def toggle_label(n_open: int, n_bought: int, is_open: bool) -> str:
     return f"{verb} {' + '.join(parts)} {arrow}"
 
 
+def archived_toggle_label(n: int, is_open: bool) -> str:
+    return f"Hide {n} archived ▴" if is_open else f"Show {n} archived ▾"
+
+
 def card_row_html(person: Person, *, sent: bool, when: str, members: str) -> str:
     cls = "gm-cardname sent" if sent else "gm-cardname"
     sub = " · ".join(x for x in (f"Group · {members}" if members else "", when) if x)
@@ -412,16 +418,23 @@ def _archived_on(stamp: str) -> str:
 
 
 def archived_row_html(
-    gift: ArchivedGift, people_by_id: dict[str, Person], occ_by_id: dict[str, Occasion]
+    gift: ArchivedGift,
+    people_by_id: dict[str, Person],
+    occ_by_id: dict[str, Occasion],
+    *,
+    grouped: bool = False,
 ) -> str:
-    """Gift name first, then who it was for, the occasion, when, and status on a second line."""
+    """Gift name first, then who it was for, the occasion, when, and status on a second line.
+
+    ``grouped``: already under a person and occasion heading, so leave those two out.
+    """
     who = people_by_id[gift.recipient_id].name if gift.recipient_id in people_by_id else ""
     occ = occ_by_id[gift.occasion_id].name if gift.occasion_id in occ_by_id else ""
     occ = f"{occ} {gift.year or ''}".strip() if occ else (str(gift.year) if gift.year else "")
     givers = ", ".join(people_by_id[p].name for p in gift.from_person_ids if p in people_by_id)
     parts = [
-        f"For {who}" if who else "",
-        occ,
+        f"For {who}" if who and not grouped else "",
+        "" if grouped else occ,
         f"Given {gift.given_on:%b %-d, %Y}" if gift.given_on else "",
         f"From {givers}" if givers else "",
         "" if gift.purchased else "Archived idea",

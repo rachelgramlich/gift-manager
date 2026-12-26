@@ -380,6 +380,43 @@ def sort_archived(rows: list[ArchivedGift]) -> list[ArchivedGift]:
     return out
 
 
+@dataclass(frozen=True)
+class ArchivedGroup:
+    """One person's archived gifts and ideas for one occasion and year."""
+
+    label: str  # "Christmas 2025", or "No occasion"
+    gifts: list[ArchivedGift]
+
+
+def archived_by_occasion(
+    gifts: list[ArchivedGift], person: Person, occasions: list[Occasion]
+) -> list[ArchivedGroup]:
+    """A person's archived rows grouped by occasion + year, most recent occasion first.
+
+    Groups go by the occasion's date that year (their own birthday for birthdays), else the
+    latest Given on. Rows with no occasion group by year; rows with neither come last.
+    """
+    by_id = {o.occasion_id: o for o in occasions}
+    grouped: dict[tuple[str, int | None], list[ArchivedGift]] = defaultdict(list)
+    for gift in sort_archived([g for g in gifts if g.recipient_id == person.person_id]):
+        occ_id = gift.occasion_id if gift.occasion_id in by_id else None
+        year = gift.year or (gift.given_on.year if gift.given_on else None)
+        grouped[(occ_id or "", year)].append(gift)
+
+    dated: list[tuple[date, bool, ArchivedGroup]] = []
+    for (occ_id, year), rows in grouped.items():
+        occasion = by_id.get(occ_id)
+        when = None
+        if occasion and year:
+            when = occasion_end_date(occasion=occasion, person=person, year=year)
+        when = when or max((g.given_on for g in rows if g.given_on), default=None)
+        when = when or (date(year, 1, 1) if year else date.min)
+        label = f"{occasion.name if occasion else ''} {year or ''}".strip() or "No occasion"
+        dated.append((when, occasion is not None, ArchivedGroup(label, rows)))
+    dated.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    return [group for _, _, group in dated]
+
+
 def archive_to_idea(gift: ArchivedGift) -> Idea:
     return Idea(
         idea_id="",

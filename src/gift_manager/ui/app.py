@@ -22,6 +22,7 @@ from gift_manager.domain.board import (
     Upcoming,
     all_finished,
     archive_idea,
+    archived_by_occasion,
     board_ideas,
     card_only_for_occasion,
     done_label,
@@ -45,7 +46,7 @@ from gift_manager.domain.board import (
 )
 from gift_manager.domain.season import occasion_end_date
 from gift_manager.feedback import feedback_enabled, submit_feedback
-from gift_manager.models import Idea, Occasion, Person
+from gift_manager.models import ArchivedGift, Idea, Occasion, Person
 from gift_manager.pricing import resolve_price
 from gift_manager.store.base import GiftStore
 from gift_manager.store.factory import get_store
@@ -58,6 +59,7 @@ from gift_manager.ui.view import (
     CSS,
     Tag,
     archived_row_html,
+    archived_toggle_label,
     board_stats,
     card_header_html,
     card_meta,
@@ -603,66 +605,48 @@ def _done_section(done: list[Person], grouped: dict[str, list[Idea]], ctx: dict)
                     _idea_row(idea, store=ctx["store"], ctx=ctx)
 
 
-HISTORY_PAGE = 20
-
-
-def _history(
-    store: GiftStore, people: list[Person], occasions: list[Occasion], today: date
+def _archived_row(
+    gift: ArchivedGift,
+    *,
+    store: GiftStore,
+    people: list[Person],
+    occasions: list[Occasion],
+    today: date,
+    grouped: bool = False,
 ) -> None:
-    st.subheader("Gift history")
+    """One Archived gifts row with edit and Unarchive (Ideas page)."""
     people_by_id = {p.person_id: p for p in people}
     occ_by_id = {o.occasion_id: o for o in occasions}
-    pick = st.selectbox(
-        "Recipient", [None, *people], format_func=lambda p: p.name if p else "Everyone"
-    )
-    gift_history_editor(store, None, people=people, occasions=occasions)
-    rows = sort_archived(store.list_archived_gifts(recipient_id=pick.person_id if pick else None))
-    if not rows:
-        st.caption("Nothing archived yet. Purchased gifts land here after the occasion passes.")
-        return
-    st.caption(
-        "Most recently archived first. Unarchive puts a gift back on the board; "
-        "the pencil edits or deletes a gift."
-    )
-    shown = st.session_state.get("history_shown", HISTORY_PAGE)
-    with st.container(border=True, key="histlist"):
-        for gift in rows[:shown]:
-            with st.container(
-                horizontal=True,
-                wrap=False,
-                vertical_alignment="center",
-                key=f"histrow-{gift.gift_id}",
-            ):
-                st.markdown(
-                    archived_row_html(gift, people_by_id, occ_by_id),
-                    unsafe_allow_html=True,
-                    width="stretch",
-                )
-                editing = st.session_state.get("editing_gift") == gift.gift_id
-                if st.button(
-                    ":material/edit:",
-                    key=f"histedit-{gift.gift_id}",
-                    help="Edit or delete this gift",
-                    type="tertiary",
-                    width="content",
-                ):
-                    st.session_state["editing_gift"] = None if editing else gift.gift_id
-                    st.rerun()
-                if st.button(
-                    "Unarchive", key=f"unarchive-{gift.gift_id}", type="tertiary", width="content"
-                ):
-                    idea = unarchive_gift(
-                        store, gift, people=people, occasions=occasions, today=today
-                    )
-                    note = "" if idea.purchased == gift.purchased else " as an open idea"
-                    st.toast(f"Moved “{idea.title}” back to ideas{note}.")
-                    st.rerun()
-            if st.session_state.get("editing_gift") == gift.gift_id:
-                gift_history_editor(store, gift, people=people, occasions=occasions)
-    if len(rows) > shown:
-        if st.button(f"Show more ({len(rows) - shown} left)", key="history-more"):
-            st.session_state["history_shown"] = shown + HISTORY_PAGE
+    with st.container(
+        horizontal=True,
+        wrap=False,
+        vertical_alignment="center",
+        key=f"histrow-{gift.gift_id}",
+    ):
+        st.markdown(
+            archived_row_html(gift, people_by_id, occ_by_id, grouped=grouped),
+            unsafe_allow_html=True,
+            width="stretch",
+        )
+        editing = st.session_state.get("editing_gift") == gift.gift_id
+        if st.button(
+            ":material/edit:",
+            key=f"histedit-{gift.gift_id}",
+            help="Edit or delete this gift",
+            type="tertiary",
+            width="content",
+        ):
+            st.session_state["editing_gift"] = None if editing else gift.gift_id
             st.rerun()
+        if st.button(
+            "Unarchive", key=f"unarchive-{gift.gift_id}", type="tertiary", width="content"
+        ):
+            idea = unarchive_gift(store, gift, people=people, occasions=occasions, today=today)
+            note = "" if idea.purchased == gift.purchased else " as an open idea"
+            st.toast(f"Moved “{idea.title}” back to ideas{note}.")
+            st.rerun()
+    if st.session_state.get("editing_gift") == gift.gift_id:
+        gift_history_editor(store, gift, people=people, occasions=occasions)
 
 
 def _pick_tile(key: str) -> None:
@@ -862,15 +846,35 @@ def board_page() -> None:
         for tile in later:
             st.markdown(upcoming_row_html(tile, today), unsafe_allow_html=True)
 
-    _history(
-        store,
-        store.list_people(active_only=False),
-        store.list_occasions(active_only=False),
-        today,
-    )
+
+def _archived_section(person: Person, archived: list[ArchivedGift], ctx: dict) -> None:
+    """Past gifts and archived ideas for one person, by occasion, most recent first."""
+    pid = person.person_id
+    open_key = f"archived:{pid}"
+    is_open = _is_open(open_key)
+    label = archived_toggle_label(len(archived), is_open)
+    if st.button(label, key=f"archtoggle-{pid}", type="tertiary", width="content"):
+        _set_open(open_key, not is_open)
+        st.rerun()
+    if not is_open:
+        return
+    with st.container(key=f"archived-{pid}"):
+        for group in archived_by_occasion(archived, person, ctx["all_occasions"]):
+            st.markdown(
+                f'<div class="gm-arch-h">{html.escape(group.label)}</div>', unsafe_allow_html=True
+            )
+            for gift in group.gifts:
+                _archived_row(
+                    gift,
+                    store=ctx["store"],
+                    people=ctx["people"],
+                    occasions=ctx["all_occasions"],
+                    today=ctx["today"],
+                    grouped=True,
+                )
 
 
-def _ideas_card(person: Person, ideas: list[Idea], ctx: dict) -> None:
+def _ideas_card(person: Person, ideas: list[Idea], archived: list[ArchivedGift], ctx: dict) -> None:
     pid = person.person_id
     n_bought = sum(i.purchased for i in ideas)
     n_open = len(ideas) - n_bought
@@ -894,6 +898,8 @@ def _ideas_card(person: Person, ideas: list[Idea], ctx: dict) -> None:
             for idea in ideas:
                 _idea_row(idea, store=ctx["store"], ctx=ctx)
             _add_idea_form(ctx["store"], person, ctx)
+        if archived:
+            _archived_section(person, archived, ctx)
 
 
 def ideas_page() -> None:
@@ -908,6 +914,9 @@ def ideas_page() -> None:
         everyone = idea_recipients(store.list_people(active_only=False))
         all_occasions = store.list_occasions(active_only=False)
         ideas = store.list_ideas()
+        archived: dict[str, list[ArchivedGift]] = {}
+        for gift in store.list_archived_gifts():
+            archived.setdefault(gift.recipient_id, []).append(gift)
     except Exception as exc:  # noqa: BLE001
         st.error(f"Couldn't load from Notion: {exc}")
         st.stop()
@@ -915,8 +924,8 @@ def ideas_page() -> None:
     # Keep an inactive occasion pickable if an idea has it, so editing doesn't drop it.
     used = {i.occasion_id for i in ideas}
     occasions = [o for o in all_occasions if o.active or o.occasion_id in used]
-    # Inactive people only take up space here if they have ideas.
-    shown = [p for p in everyone if p.active or p.person_id in grouped]
+    # Inactive people only take up space here if they have ideas, open or archived.
+    shown = [p for p in everyone if p.active or p.person_id in grouped or p.person_id in archived]
     names = {p.person_id: p.name for p in shown}
     st.caption("Everyone's gift ideas, any time of year. To mark one bought, use the Season board.")
     pick = st.selectbox(
@@ -935,11 +944,15 @@ def ideas_page() -> None:
         if st.button("Collapse all", width="content"):
             for p in shown:
                 _set_open(f"ideas:{p.person_id}", False)
+                _set_open(f"archived:{p.person_id}", False)
             st.session_state.pop("editing", None)
+            st.session_state.pop("editing_gift", None)
             st.rerun()
     ctx = {
         "store": store,
         "occasion": None,
+        "today": _today(settings.timezone),
+        "all_occasions": all_occasions,
         "people": everyone,
         "occasions": occasions,
         "people_by_id": {p.person_id: p for p in everyone},
@@ -952,7 +965,25 @@ def ideas_page() -> None:
         cols = st.columns(2, gap="medium")
         for col, person in zip(cols, shown[start : start + 2], strict=False):
             with col:
-                _ideas_card(person, grouped.get(person.person_id, []), ctx)
+                pid = person.person_id
+                _ideas_card(person, grouped.get(pid, []), archived.get(pid, []), ctx)
+    if pick:
+        return
+    # Rows whose person was cleared or deleted would otherwise be unreachable in the app.
+    known = {p.person_id for p in everyone}
+    orphans = [g for pid, rows in archived.items() if pid not in known for g in rows]
+    if orphans:
+        st.markdown('<div class="gm-done-h">Archived, no person</div>', unsafe_allow_html=True)
+        with st.container(border=True, key="histlist"):
+            for gift in sort_archived(orphans):
+                _archived_row(
+                    gift,
+                    store=store,
+                    people=everyone,
+                    occasions=all_occasions,
+                    today=ctx["today"],
+                )
+    gift_history_editor(store, None, people=everyone, occasions=all_occasions)
 
 
 def ask_list_route() -> None:
